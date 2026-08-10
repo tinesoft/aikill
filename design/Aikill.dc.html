@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#070708;overflow:hidden;}
+  *{box-sizing:border-box;}
+  .term-row{white-space:pre;font-variant-ligatures:none;}
+  a{color:#93a4ff;} a:hover{color:#b6c1ff;}
+</style>
+</helmet>
+<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#070708;overflow:hidden;font-family:'JetBrains Mono',ui-monospace,monospace;">
+  {{ screenEl }}
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dark&quot;,&quot;light&quot;],&quot;default&quot;:&quot;dark&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;accent&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;indigo&quot;,&quot;teal&quot;,&quot;amber&quot;],&quot;default&quot;:&quot;indigo&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;startView&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;],&quot;default&quot;:&quot;1&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Layout&quot;}}">
+const COLS = 132, ROWS = 40;
+
+const THEMES = {
+  dark: {
+    bg:'#101013', panel:'#16161b', panelAlt:'#1c1c23', fg:'#d7d7dc', dim:'#8b8b95', faint:'#5b5b65',
+    border:'#2c2c35', sel:'#23232e', selFg:'#f0f0f5', good:'#84d48f', warn:'#e3b673', bad:'#ef8c7d', info:'#7cc2e8',
+    headerBg:'#0b0b0e', chipBg:'#1f1f27',
+  },
+  light: {
+    bg:'#f4f1ea', panel:'#fbf9f4', panelAlt:'#efece4', fg:'#2c2a26', dim:'#76726a', faint:'#a8a397',
+    border:'#ddd8cc', sel:'#e8e3d6', selFg:'#1b1a17', good:'#2f8a3f', warn:'#a9701a', bad:'#cb5341', info:'#2f76a8',
+    headerBg:'#ebe7dd', chipBg:'#ece8de',
+  },
+};
+const ACCENTS = {
+  indigo: { dark:'#93a4ff', light:'#5159d4' },
+  teal:   { dark:'#5fd6bf', light:'#1c9685' },
+  amber:  { dark:'#e6b552', light:'#b07414' },
+};
+// per-agent chip colours, same construction as spectatui stage badges
+const AGENTS = {
+  claude:   {name:'Claude Code',    d:['#f0a47c','#43210f'], l:['#a5512b','#f6ddcf']},
+  codex:    {name:'OpenAI Codex',   d:['#7fd8c2','#0f3a32'], l:['#0b6052','#cfeee6']},
+  copilot:  {name:'GitHub Copilot', d:['#86b8ec','#10314f'], l:['#2d6ba3','#d6e7f6']},
+  cursor:   {name:'Cursor',         d:['#c4a7f0','#2c1f47'], l:['#5d3aa0','#e7ddf6']},
+  gemini:   {name:'Gemini CLI',     d:['#f0c879','#42330c'], l:['#8a6310','#f3e7c4']},
+  aider:    {name:'Aider',          d:['#90d890','#123a1d'], l:['#2f8a3f','#d4eed9']},
+  continue: {name:'Continue',       d:['#e8a6c5','#3d1b2d'], l:['#9c3a68','#f4d9e6']},
+  windsurf: {name:'Windsurf',       d:['#a9b6c8','#242a33'], l:['#4a5666','#dfe4ea']},
+};
+const AGENT_ORDER = ['claude','codex','copilot','cursor','gemini','aider','continue','windsurf'];
+
+// size in MB
+const ITEMS = [
+  {id:'i01', agent:'claude',   path:'~/.claude/projects',                    kind:'sessions', size:1842, files:12483, days:1,   risk:'review', note:'per-project transcript history · 214 projects'},
+  {id:'i02', agent:'claude',   path:'~/.claude/shell-snapshots',             kind:'cache',    size:412,  files:3901,  days:1,   risk:'safe',   note:'shell snapshots regenerated on next run'},
+  {id:'i03', agent:'claude',   path:'~/code/legacy-crm/.claude',             kind:'config',   size:6,    files:44,    days:388, risk:'safe',   note:'project dir last touched 2025-07-18'},
+  {id:'i04', agent:'claude',   path:'~/code/taskify/CLAUDE.md',              kind:'rules',    size:0.02, files:1,     days:3,   risk:'keep',   note:'active project instructions'},
+  {id:'i05', agent:'codex',    path:'~/.codex/sessions',                     kind:'sessions', size:1104, files:6620,  days:4,   risk:'review', note:'rollout logs, jsonl per session'},
+  {id:'i06', agent:'codex',    path:'~/.codex/log',                          kind:'logs',     size:268,  files:842,   days:4,   risk:'safe',   note:'tracing output, no config value'},
+  {id:'i07', agent:'copilot',  path:'~/.config/github-copilot',              kind:'config',   size:34,   files:112,   days:12,  risk:'keep',   note:'auth + editor settings'},
+  {id:'i08', agent:'copilot',  path:'~/.cache/github-copilot-cli',           kind:'cache',    size:596,  files:2210,  days:12,  risk:'safe',   note:'model + completion cache'},
+  {id:'i09', agent:'cursor',   path:'~/.cursor/extensions',                  kind:'cache',    size:2380, files:31044, days:9,   risk:'review', note:'6 duplicate extension versions'},
+  {id:'i10', agent:'cursor',   path:'~/code/old-portfolio/.cursorrules',     kind:'rules',    size:0.01, files:1,     days:502, risk:'safe',   note:'orphan · repo archived'},
+  {id:'i11', agent:'gemini',   path:'~/.gemini/tmp',                         kind:'cache',    size:733,  files:1580,  days:31,  risk:'safe',   note:'checkpoint scratch space'},
+  {id:'i12', agent:'gemini',   path:'~/.gemini/settings.json',               kind:'config',   size:0.01, files:1,     days:31,  risk:'keep',   note:'MCP servers + theme'},
+  {id:'i13', agent:'aider',    path:'~/code/taskify/.aider.chat.history.md', kind:'sessions', size:88,   files:1,     days:6,   risk:'review', note:'chat transcript in repo · not gitignored'},
+  {id:'i14', agent:'aider',    path:'~/.aider/caches',                       kind:'cache',    size:151,  files:409,   days:64,  risk:'safe',   note:'repo map caches'},
+  {id:'i15', agent:'continue', path:'~/.continue/index',                     kind:'cache',    size:1290, files:8802,  days:88,  risk:'safe',   note:'embeddings index for 19 repos'},
+  {id:'i16', agent:'continue', path:'~/.continue/sessions',                  kind:'sessions', size:96,   files:640,   days:88,  risk:'review', note:'agent conversation store'},
+  {id:'i17', agent:'windsurf', path:'~/.codeium/windsurf/cascade',           kind:'cache',    size:842,  files:5120,  days:140, risk:'safe',   note:'cascade memory + local index'},
+  {id:'i18', agent:'windsurf', path:'~/.codeium/windsurf/logs',              kind:'logs',     size:210,  files:990,   days:140, risk:'safe',   note:'stale since Mar 2026'},
+];
+
+const KIND_ICON = {sessions:'≣', cache:'◰', logs:'⌇', config:'⚙', rules:'▤'};
+const SCAN_LOG = [
+  ['~/.claude/projects','claude'],['~/.claude/shell-snapshots','claude'],['~/.codex/sessions','codex'],
+  ['~/.config/github-copilot','copilot'],['~/.cursor/extensions','cursor'],['~/.gemini/tmp','gemini'],
+  ['~/.continue/index','continue'],['~/.codeium/windsurf/cascade','windsurf'],['~/code/taskify/.aider.chat.history.md','aider'],
+];
+
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    this.state = {
+      theme: props.theme || 'dark',
+      accent: props.accent || 'indigo',
+      view: Number(props.startView || 1),
+      sel: 0, agentSel: 0, treeSel: 1, cardSel: 0, scroll: 0,
+      marked: {i02:true, i06:true, i08:true, i11:true, i14:true, i18:true},
+      sort: 'size', sortDir: 'desc', flt:'', fltOn:false, popup:null, delLines:[], delDone:false,
+      scanPct: 100,
+    };
+    this.buf=null; this.fs=13; this.cellW=8; this.cellH=15; this.click=[];
+    this.tick=0;
+  }
+  componentDidMount(){
+    this._key=e=>this.onKey(e); this._rsz=()=>{this.fit();this.forceUpdate();}; this._clk=e=>this.onClick(e);
+    window.addEventListener('keydown',this._key); window.addEventListener('resize',this._rsz); window.addEventListener('mousedown',this._clk);
+    this.fit();
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{this.fit();this.forceUpdate();});
+    this._t=setInterval(()=>{ this.tick++; if(this.state.view===0||this.state.popup) this.forceUpdate(); },120);
+    if(this.state.view===0) this.runScan();
+    this.forceUpdate();
+  }
+  componentWillUnmount(){
+    window.removeEventListener('keydown',this._key); window.removeEventListener('resize',this._rsz); window.removeEventListener('mousedown',this._clk);
+    clearInterval(this._t); clearInterval(this._scan); clearInterval(this._del);
+  }
+  fit(){
+    const W=window.innerWidth,H=window.innerHeight;
+    let fs=Math.min(W/(COLS*0.6018),H/(ROWS*1.16)); fs=Math.max(6,Math.floor(fs*100)/100);
+    this.fs=fs; this.cellH=fs*1.16;
+    const cv=(this._cv=this._cv||document.createElement('canvas')).getContext('2d');
+    cv.font=`${fs}px "JetBrains Mono", monospace`; this.cellW=cv.measureText('M').width||fs*0.6018;
+  }
+  T(){ return THEMES[this.state.theme]; }
+  C(k){ if(k&&k[0]==='#')return k; if(k==='accent')return ACCENTS[this.state.accent][this.state.theme]; return this.T()[k]||this.T().fg; }
+  agentCol(a){ const s=AGENTS[a]; return this.state.theme==='dark'?s.d:s.l; }
+
+  // ---- buffer primitives ----
+  newBuf(){ const fg=this.C('fg'); const b=new Array(ROWS);
+    for(let y=0;y<ROWS;y++){ const r=new Array(COLS); for(let x=0;x<COLS;x++) r[x]={ch:' ',fg,bg:null,bold:false}; b[y]=r; } return b; }
+  put(x,y,ch,fg,bg,bold){ if(x<0||x>=COLS||y<0||y>=ROWS)return; const cl=this.clipR; if(cl&&(x<cl.x||x>=cl.x+cl.w||y<cl.y||y>=cl.y+cl.h))return; const c=this.buf[y][x]; c.ch=ch; c.fg=fg||this.C('fg'); c.bg=(bg===undefined)?c.bg:bg; c.bold=!!bold; }
+  text(x,y,s,fg,bg,bold){ s=String(s); for(let i=0;i<s.length;i++) this.put(x+i,y,s[i],fg,bg,bold); }
+  fill(x,y,w,h,bg){ const cl=this.clipR; for(let j=0;j<h;j++) for(let i=0;i<w;i++){ const px=x+i,py=y+j; if(cl&&(px<cl.x||px>=cl.x+cl.w||py<cl.y||py>=cl.y+cl.h))continue; const c=this.buf[py]&&this.buf[py][px]; if(c){c.ch=' ';c.bg=bg;} } }
+  hline(x,y,w,fg){ for(let i=0;i<w;i++) this.put(x+i,y,'─',fg); }
+  box(x,y,w,h,title,fg,o){ o=o||{}; const t=o.titleFg||fg;
+    this.put(x,y,'╭',fg); this.put(x+w-1,y,'╮',fg); this.put(x,y+h-1,'╰',fg); this.put(x+w-1,y+h-1,'╯',fg);
+    for(let i=1;i<w-1;i++){ this.put(x+i,y,'─',fg); this.put(x+i,y+h-1,'─',fg); }
+    for(let j=1;j<h-1;j++){ this.put(x,y+j,'│',fg); this.put(x+w-1,y+j,'│',fg); }
+    if(title){ this.put(x+2,y,'┤',fg); this.text(x+3,y,' '+title+' ',t,null,!!o.bold); this.put(x+3+title.length+2,y,'├',fg); } }
+  clip(s,w){ s=String(s); return s.length>w?(w<=1?s.slice(0,w):s.slice(0,w-1)+'…'):s; }
+  wrap(s,w){ const words=String(s).split(' '); const out=[]; let c='';
+    for(const wd of words){ if((c+(c?' ':'')+wd).length>w){ if(c)out.push(c); c=wd; } else c+=(c?' ':'')+wd; } if(c)out.push(c); return out.length?out:['']; }
+  reg(x,y,w,h,fn){ this.click.push({x,y,w,h,fn}); }
+  dimHex(hex,f){ if(!hex||hex[0]!=='#')return hex; const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16); const bg=this.state.theme==='dark'?16:244; const m=v=>Math.round(v*(1-f)+bg*f); return '#'+[m(r),m(g),m(b)].map(v=>v.toString(16).padStart(2,'0')).join(''); }
+
+  // ---- data helpers ----
+  fmt(mb){ if(mb<0.1) return (mb*1024).toFixed(0)+' KB'; if(mb<1024) return mb.toFixed(mb<10?1:0)+' MB'; return (mb/1024).toFixed(2)+' GB'; }
+  age(d){ if(d<1)return'today'; if(d<30)return d+'d'; if(d<365)return Math.round(d/30)+'mo'; return (d/365).toFixed(1)+'y'; }
+  list(){
+    let l=ITEMS.slice();
+    const q=this.state.flt.trim().toLowerCase();
+    if(q) l=l.filter(i=>(i.path+' '+i.agent+' '+i.kind+' '+i.note).toLowerCase().includes(q));
+    const s=this.state.sort, dir=this.state.sortDir==='desc'?1:-1;
+    if(s==='size') l.sort((a,b)=>dir*(b.size-a.size));
+    else if(s==='age') l.sort((a,b)=>dir*(b.days-a.days));
+    else if(s==='agent') l.sort((a,b)=>dir*(AGENT_ORDER.indexOf(a.agent)-AGENT_ORDER.indexOf(b.agent))||b.size-a.size);
+    return l;
+  }
+  markedItems(){ return ITEMS.filter(i=>this.state.marked[i.id]); }
+  total(){ return ITEMS.reduce((a,i)=>a+i.size,0); }
+  markedSize(){ return this.markedItems().reduce((a,i)=>a+i.size,0); }
+  byAgent(){ return AGENT_ORDER.map(a=>{ const its=ITEMS.filter(i=>i.agent===a); return {key:a, name:AGENTS[a].name, n:its.length, size:its.reduce((s,i)=>s+i.size,0), stale:Math.max.apply(null,its.map(i=>i.days))}; }); }
+  riskCol(r){ return r==='safe'?this.C('good'):r==='review'?this.C('warn'):this.C('info'); }
+
+  // ---- compose ----
+  compose(){
+    this.buf=this.newBuf(); this.click=[];
+    if(this.state.view===0){ this.drawScan(); return this.toEl(); }
+    this.drawHeader();
+    const r={x:1,y:2,w:COLS-2,h:34};
+    const v=this.state.view;
+    if(v===1) this.drawScanner(r);
+    else if(v===2) this.drawSplit(r);
+    else if(v===3) this.drawTree(r);
+    else if(v===4) this.drawOverview(r);
+    else if(v===5) this.drawCards(r);
+    this.drawKeyhint(); this.drawStatusBar();
+    if(this.state.popup) this.drawPopup();
+    return this.toEl();
+  }
+
+  mark(x,y,bg){ // (◎) bullseye reticle mark, 3 cells
+    const C=k=>this.C(k);
+    this.text(x,y,'(',C('faint'),bg); this.text(x+1,y,'◎',C('accent'),bg,true); this.text(x+2,y,')',C('faint'),bg);
+  }
+  drawHeader(){
+    const C=k=>this.C(k); const hb=C('headerBg');
+    this.fill(0,0,COLS,1,hb);
+    this.mark(2,0,hb);
+    this.text(6,0,'aikill',C('accent'),hb,true);
+    this.text(13,0,'›',C('faint'),hb);
+    this.text(15,0,'npx aikill@1.0',C('dim'),hb);
+    this.text(31,0,'scanned ~/ · 3.4s · 18 targets',C('faint'),hb);
+    const names={1:'Scanner',2:'Agent split',3:'Path tree',4:'Overview',5:'Triage'};
+    const right=`${this.state.view}/5  ${names[this.state.view]}   ${this.state.theme==='dark'?'◖ dark':'◗ light'}  ◆ ${this.state.accent}`;
+    this.text(COLS-2-right.length,0,right,C('dim'),hb);
+  }
+  drawKeyhint(){
+    const C=k=>this.C(k); const y=36; const p=this.state.popup;
+    let hints;
+    if(p&&p.kind==='confirm') hints=[['enter','delete'],['esc','cancel'],['b','back up first']];
+    else if(p&&p.kind==='deleting') hints=[['esc','close']];
+    else if(p) hints=[['esc','close']];
+    else if(this.state.fltOn) hints=[['type','filter'],['enter','keep'],['esc','clear']];
+    else hints=[['↑↓','select'],['space','mark'],['a','mark all safe'],['d','delete marked'],['s','sort '+this.state.sort+' '+(this.state.sortDir==='desc'?'↓':'↑')],['/','filter'],['1-5','layout'],['t','theme'],['q','quit']];
+    let x=2;
+    for(const [k,d] of hints){ this.text(x,y,k,C('accent'),null,true); x+=k.length+1; this.text(x,y,d,C('dim')); x+=d.length; this.text(x,y,'  ·  ',C('faint')); x+=5; }
+  }
+  drawStatusBar(){
+    const C=k=>this.C(k); const y=38; this.fill(0,y,COLS,1,C('panel'));
+    const m=this.markedItems();
+    const stats=[['◎',ITEMS.length,'targets'],['✓',m.length,'marked'],['⌫',this.fmt(this.markedSize()),'reclaimable'],['⌂',this.fmt(this.total()),'total found']];
+    let x=2;
+    for(const [ic,n,label] of stats){
+      this.text(x,y,ic,C('accent'),C('panel')); x+=2;
+      this.text(x,y,String(n),C('fg'),C('panel'),true); x+=String(n).length+1;
+      this.text(x,y,label,C('dim'),C('panel')); x+=label.length+3;
+    }
+    const bar=(()=>{ const w=22; const f=Math.round(w*this.markedSize()/this.total()); return '█'.repeat(f)+'░'.repeat(w-f); })();
+    this.text(64,y,bar,C('accent'),C('panel'));
+    this.text(88,y,Math.round(100*this.markedSize()/this.total())+'% marked',C('dim'),C('panel'));
+    const right='trash: ~/.aikill/trash';
+    this.text(COLS-2-right.length,y,right,C('faint'),C('panel'));
+  }
+
+  // ---- view 0: scan splash ----
+  runScan(){
+    clearInterval(this._scan); this.setState({scanPct:0});
+    this._scan=setInterval(()=>{ const p=Math.min(100,this.state.scanPct+4); this.setState({scanPct:p}); if(p>=100){ clearInterval(this._scan); setTimeout(()=>this.setState({view:1}),500); } },70);
+  }
+  drawScan(){
+    const C=k=>this.C(k);
+    this.fill(0,0,COLS,ROWS,C('bg'));
+    const cx=Math.floor(COLS/2);
+    const art=[
+      '        ╭───────────╮        ',
+      '   ─────┤  ◉  ▲  ◉  ├─────   ',
+      '        │   ▁▁▁▁▁   │        ',
+      '        ╰─────┬─────╯        ',
+    ];
+    let y=8;
+    art.forEach((l,i)=>{ this.text(cx-Math.floor(l.length/2),y+i,l,i===1?C('accent'):C('dim'),null,i===1); });
+    const t='a i k i l l';
+    this.text(cx-Math.floor(t.length/2),y+6,t,C('accent'),null,true);
+    const sub='find & kill the config, cache and session folders your AI agents left behind';
+    this.text(cx-Math.floor(sub.length/2),y+8,sub,C('dim'));
+    const bw=64, f=Math.round(bw*this.state.scanPct/100);
+    this.text(cx-bw/2,y+11,'['+'█'.repeat(f)+'░'.repeat(bw-f)+']',C('accent'));
+    this.text(cx+bw/2+3,y+11,String(this.state.scanPct).padStart(3)+'%',C('fg'),null,true);
+    const n=Math.min(SCAN_LOG.length-1,Math.floor(this.state.scanPct/100*SCAN_LOG.length));
+    for(let i=0;i<=n;i++){
+      const [p,a]=SCAN_LOG[i]; const ry=y+13+i; if(ry>ROWS-4)break;
+      const [fg,bg]=this.agentCol(a);
+      this.text(cx-32,ry,i===n?'⏵':'✓',i===n?C('warn'):C('good'));
+      this.text(cx-30,ry,' '+a+' ',fg,bg);
+      this.text(cx-30+a.length+3,ry,p,i===n?C('fg'):C('dim'));
+    }
+    const foot='esc skip scan';
+    this.text(cx-Math.floor(foot.length/2),ROWS-3,foot,C('faint'));
+  }
+
+  // ---- view 1: npkill-style scanner list ----
+  drawScanner(r){
+    const C=k=>this.C(k);
+    const list=this.list(); const max=Math.max.apply(null,list.map(i=>i.size));
+    const bh=Math.min(r.h,list.length+7); r={x:r.x,y:r.y,w:r.w,h:bh,full:arguments[0]};
+    this.box(r.x,r.y,r.w,r.h,'Targets · sorted by '+this.state.sort+' '+(this.state.sortDir==='desc'?'↓':'↑')+(this.state.flt?('  ·  /'+this.state.flt):''),C('accent'),{titleFg:C('accent'),bold:true});
+    // column head
+    const hy=r.y+1;
+    this.fill(r.x+1,hy,r.w-2,1,C('panelAlt'));
+    const arrow=this.state.sortDir==='desc'?'↓':'↑', S=this.state.sort;
+    const hcol=(x,lbl,key)=>{ const on=S===key; this.text(x,hy,lbl,on?C('accent'):C('dim'),C('panelAlt'),on); if(on) this.text(x+lbl.length+1,hy,arrow,C('accent'),C('panelAlt'),true); };
+    hcol(r.x+5,'agent','agent');
+    this.text(r.x+21,hy,'path',C('dim'),C('panelAlt'));
+    this.text(r.x+70,hy,'kind',C('dim'),C('panelAlt'));
+    hcol(r.x+80,'last use','age');
+    hcol(r.x+92,'size','size');
+    this.text(r.x+101,hy,'share of reclaimable',C('dim'),C('panelAlt'));
+    let y=r.y+3;
+    list.forEach((it,i)=>{
+      if(y>r.y+r.h-4) return;
+      const sel=i===this.state.sel, mk=!!this.state.marked[it.id];
+      if(sel){ this.fill(r.x+1,y,r.w-2,1,C('sel')); this.put(r.x+1,y,'▌',C('accent'),C('sel')); }
+      const bg=sel?C('sel'):null;
+      this.text(r.x+3,y,mk?'[✓]':'[ ]',mk?C('bad'):C('faint'),bg,true);
+      const [afg,abg]=this.agentCol(it.agent);
+      this.text(r.x+7,y,' '+it.agent+' ',afg,abg,true);
+      this.text(r.x+21,y,this.clip(it.path,47),mk?C('bad'):(sel?C('selFg'):C('fg')),bg,sel);
+      this.put(r.x+70,y,KIND_ICON[it.kind],C('dim'),bg);
+      this.text(r.x+72,y,it.kind,C('dim'),bg);
+      this.text(r.x+80,y,this.age(it.days),it.days>60?C('warn'):C('dim'),bg);
+      const sz=this.fmt(it.size);
+      this.text(r.x+97-sz.length,y,sz,C('fg'),bg,true);
+      const bw=24, f=Math.max(1,Math.round(bw*it.size/max));
+      this.text(r.x+101,y,'█'.repeat(f),mk?C('bad'):C('accent'),bg);
+      this.text(r.x+101+f,y,'░'.repeat(bw-f),C('border'),bg);
+      this.reg(r.x+1,y,r.w-2,1,()=>this.setState({sel:i}));
+      y++;
+    });
+    // inline detail strip for the selection
+    const it=list[this.state.sel];
+    const dy=r.y+r.h-3;
+    this.hline(r.x+1,dy-1,r.w-2,C('border'));
+    if(it){
+      this.text(r.x+3,dy,'▍',C('accent'));
+      this.text(r.x+5,dy,it.path,C('info'));
+      this.text(r.x+5+it.path.length+3,dy,it.files.toLocaleString()+' files · '+this.fmt(it.size)+' · '+it.note,C('dim'));
+      const rk=it.risk==='safe'?'● safe to delete':it.risk==='review'?'◐ review — contains history':'★ keep — active config';
+      this.text(r.x+r.w-3-rk.length,dy,rk,this.riskCol(it.risk),null,true);
+    }
+    // lower band: kind breakdown · rules · headless equivalent
+    const full=r.full, by=r.y+r.h, bhh=full.h-r.h;
+    if(bhh<6) return;
+    const cw=Math.floor(full.w/3);
+    this.box(full.x,by,cw,bhh,'By kind',C('border'),{titleFg:C('fg')});
+    const kinds=['cache','sessions','logs','config','rules'];
+    const kmax=Math.max.apply(null,kinds.map(kk=>ITEMS.filter(i=>i.kind===kk).reduce((s,i)=>s+i.size,0)));
+    let ky=by+2;
+    kinds.forEach(kk=>{
+      const its=ITEMS.filter(i=>i.kind===kk), sz=its.reduce((s,i)=>s+i.size,0);
+      this.put(full.x+3,ky,KIND_ICON[kk],C('accent'));
+      this.text(full.x+5,ky,kk.padEnd(9),C('fg'));
+      const bw=cw-32, f=Math.max(1,Math.round(bw*sz/kmax));
+      this.text(full.x+15,ky,'█'.repeat(f),C('accent')); this.text(full.x+15+f,ky,'░'.repeat(bw-f),C('border'));
+      this.text(full.x+cw-11,ky,this.fmt(sz).padStart(8),C('dim'));
+      ky+=1;
+    });
+    const c2=full.x+cw+1;
+    this.box(c2,by,cw,bhh,'Scan scope',C('border'),{titleFg:C('fg')});
+    [['roots','~/  ·  ~/code  (2 levels deep)'],['adapters','8 built-in · 0 custom'],['skipped','1,204 dirs by .gitignore'],['keep-list','4 patterns protected ★'],['elapsed','3.42s · 118k inodes read']].forEach((row,i)=>{
+      this.text(c2+3,by+2+i,row[0].padEnd(10),C('dim')); this.text(c2+14,by+2+i,row[1],C('fg'));
+    });
+    const c3=c2+cw+1, c3w=full.w-(c3-full.x);
+    this.box(c3,by,c3w,bhh,'Same thing, headless',C('border'),{titleFg:C('fg')});
+    this.text(c3+3,by+2,'$ ',C('good'));
+    this.text(c3+5,by+2,'npx aikill --safe --yes',C('fg'),null,true);
+    this.text(c3+3,by+3,'  deletes every ● safe path, no TUI',C('dim'));
+    this.text(c3+3,by+5,'$ ',C('good'));
+    this.text(c3+5,by+5,'npx aikill --older-than 90d --json',C('fg'),null,true);
+    this.text(c3+3,by+6,'  machine-readable report for CI',C('dim'));
+  }
+
+  // ---- view 2: agent sidebar + items + detail ----
+  drawSplit(r){
+    const C=k=>this.C(k);
+    const sw=34;
+    this.box(r.x,r.y,sw,r.h,'Agents',C('border'),{titleFg:C('fg')});
+    const ags=this.byAgent(); const maxA=Math.max.apply(null,ags.map(a=>a.size));
+    let y=r.y+2;
+    ags.forEach((a,i)=>{
+      const sel=i===this.state.agentSel;
+      if(sel){ this.fill(r.x+1,y,sw-2,2,C('sel')); this.put(r.x+1,y,'▌',C('accent'),C('sel')); this.put(r.x+1,y+1,'▌',C('accent'),C('sel')); }
+      const bg=sel?C('sel'):null;
+      const [afg,abg]=this.agentCol(a.key);
+      this.text(r.x+3,y,' '+a.key+' ',afg,abg,true);
+      const cnt=a.n+' paths', nx=3+a.key.length+3;
+      this.text(r.x+nx,y,this.clip(a.name,sw-4-cnt.length-nx),sel?C('selFg'):C('fg'),bg,sel);
+      this.text(r.x+sw-3-cnt.length,y,cnt,C('faint'),bg);
+      const bw=14, f=Math.max(1,Math.round(bw*a.size/maxA));
+      this.text(r.x+3,y+1,'█'.repeat(f)+'░'.repeat(bw-f),C('accent'),bg);
+      const sz=this.fmt(a.size); this.text(r.x+sw-3-sz.length,y+1,sz,C('fg'),bg,true);
+      this.reg(r.x+1,y,sw-2,2,()=>this.setState({agentSel:i,sel:0}));
+      y+=2;
+    });
+    this.text(r.x+3,r.y+r.h-2,'[enter] focus agent   [x] kill all safe',C('faint'));
+    // items for agent
+    const ag=ags[this.state.agentSel];
+    const items=ITEMS.filter(i=>i.agent===ag.key);
+    const mx=r.x+sw+1, mw=r.w-sw-1, mh=Math.floor(r.h*0.56);
+    this.box(mx,r.y,mw,mh,ag.name+' · '+items.length+' paths',C('accent'),{titleFg:C('accent'),bold:true});
+    let iy=r.y+2;
+    const si=Math.min(this.state.sel,items.length-1);
+    items.forEach((it,i)=>{
+      if(iy>=r.y+mh-2)return;
+      const sel=i===si, mk=!!this.state.marked[it.id];
+      if(sel){ this.fill(mx+1,iy,mw-2,1,C('sel')); this.put(mx+1,iy,'▌',C('accent'),C('sel')); }
+      const bg=sel?C('sel'):null;
+      this.text(mx+3,iy,mk?'[✓]':'[ ]',mk?C('bad'):C('faint'),bg,true);
+      this.put(mx+7,iy,KIND_ICON[it.kind],C('dim'),bg);
+      this.text(mx+9,iy,this.clip(it.path,mw-40),sel?C('selFg'):C('fg'),bg,sel);
+      this.text(mx+mw-26,iy,this.age(it.days),it.days>60?C('warn'):C('dim'),bg);
+      const sz=this.fmt(it.size); this.text(mx+mw-12-sz.length,iy,sz,C('fg'),bg,true);
+      this.put(mx+mw-4,iy,it.risk==='safe'?'●':it.risk==='review'?'◐':'★',this.riskCol(it.risk),bg);
+      this.reg(mx+1,iy,mw-2,1,()=>this.setState({sel:i}));
+      iy++;
+    });
+    // detail
+    const dy=r.y+mh, dh=r.h-mh;
+    const it=items[si];
+    this.box(mx,dy,mw,dh,'Detail',C('border'),{titleFg:C('fg')});
+    if(it){
+      let y2=dy+2;
+      this.text(mx+3,y2,it.path,C('info'),null,true); y2+=2;
+      const rows=[['kind',KIND_ICON[it.kind]+' '+it.kind],['size',this.fmt(it.size)+'  ·  '+it.files.toLocaleString()+' files'],['last used',this.age(it.days)+' ago'],['verdict',it.risk==='safe'?'safe to delete':it.risk==='review'?'review — holds conversation history':'keep — active configuration']];
+      rows.forEach(([k,v])=>{ this.text(mx+3,y2,k,C('dim')); this.text(mx+16,y2,v,k==='verdict'?this.riskCol(it.risk):C('fg'),null,k==='verdict'); y2+=1; });
+      y2+=1;
+      this.wrap(it.note,mw-6).forEach(w=>{ this.text(mx+3,y2,w,C('dim')); y2+=1; });
+      this.text(mx+3,dy+dh-2,'[space] mark   [d] delete   [o] reveal in $EDITOR   [i] ignore rule',C('faint'));
+    }
+  }
+
+  // ---- view 3: path tree ----
+  treeRows(){
+    const rows=[{d:0,label:'~/',dir:true}];
+    const groups=[
+      {p:'.claude/',a:'claude',ids:['i01','i02']},
+      {p:'.codex/',a:'codex',ids:['i05','i06']},
+      {p:'.config/github-copilot/',a:'copilot',ids:['i07']},
+      {p:'.cache/github-copilot-cli/',a:'copilot',ids:['i08']},
+      {p:'.cursor/',a:'cursor',ids:['i09']},
+      {p:'.gemini/',a:'gemini',ids:['i11','i12']},
+      {p:'.continue/',a:'continue',ids:['i15','i16']},
+      {p:'.codeium/windsurf/',a:'windsurf',ids:['i17','i18']},
+      {p:'.aider/',a:'aider',ids:['i14']},
+    ];
+    groups.forEach(g=>{
+      const its=g.ids.map(id=>ITEMS.find(i=>i.id===id));
+      rows.push({d:1,label:g.p,dir:true,agent:g.a,size:its.reduce((s,i)=>s+i.size,0)});
+      its.forEach(i=>rows.push({d:2,label:i.path.split('/').slice(-1)[0],item:i}));
+    });
+    rows.push({d:1,label:'code/',dir:true});
+    ['i03','i04','i13','i10'].forEach(id=>{ const i=ITEMS.find(x=>x.id===id); rows.push({d:2,label:i.path.replace('~/code/',''),item:i}); });
+    return rows;
+  }
+  drawTree(r){
+    const C=k=>this.C(k);
+    const rows=this.treeRows();
+    const tw=Math.floor(r.w*0.62);
+    this.box(r.x,r.y,tw,r.h,'Filesystem · ~/ (2 roots, 18 targets)',C('accent'),{titleFg:C('accent'),bold:true});
+    const vis=r.h-4; const sc=Math.max(0,Math.min(this.state.treeSel-vis+3,rows.length-vis));
+    for(let k=0;k<vis;k++){
+      const row=rows[k+sc]; if(!row)break; const y=r.y+2+k; const i=k+sc;
+      const sel=i===this.state.treeSel;
+      if(sel){ this.fill(r.x+1,y,tw-2,1,C('sel')); this.put(r.x+1,y,'▌',C('accent'),C('sel')); }
+      const bg=sel?C('sel'):null;
+      let x=r.x+3+row.d*3;
+      if(row.item){
+        const mk=!!this.state.marked[row.item.id];
+        this.text(x,y,'├─ ',C('border'),bg); x+=3;
+        this.text(x,y,mk?'[✓] ':'[ ] ',mk?C('bad'):C('faint'),bg,true); x+=4;
+        this.put(x,y,KIND_ICON[row.item.kind],C('dim'),bg); x+=2;
+        this.text(x,y,this.clip(row.label,tw-x+r.x-22),mk?C('bad'):(sel?C('selFg'):C('fg')),bg,sel);
+        const sz=this.fmt(row.item.size); this.text(r.x+tw-16-sz.length,y,sz,C('fg'),bg,true);
+        this.text(r.x+tw-13,y,this.age(row.item.days).padStart(5),row.item.days>60?C('warn'):C('dim'),bg);
+        this.put(r.x+tw-4,y,row.item.risk==='safe'?'●':row.item.risk==='review'?'◐':'★',this.riskCol(row.item.risk),bg);
+      } else {
+        this.text(x,y,row.d===0?'▾ ':'▾ ',C('faint'),bg); x+=2;
+        this.text(x,y,row.label,sel?C('selFg'):C('fg'),bg,true); x+=row.label.length+1;
+        if(row.agent){ const [afg,abg]=this.agentCol(row.agent); this.text(x+1,y,' '+row.agent+' ',afg,abg); }
+        if(row.size){ const sz=this.fmt(row.size); this.text(r.x+tw-16-sz.length,y,sz,C('dim'),bg); }
+      }
+      this.reg(r.x+1,y,tw-2,1,()=>this.setState({treeSel:i}));
+    }
+    // side: bulk actions
+    const px=r.x+tw+1, pw=r.w-tw-1;
+    this.box(px,r.y,pw,14,'Bulk actions',C('border'),{titleFg:C('fg')});
+    const acts=[['A','mark everything tagged ● safe','12 paths · 3.21 GB'],['C','mark caches & indexes only','6 paths · 5.85 GB'],['S','mark session transcripts','5 paths · 3.13 GB'],['O','mark orphans (repo gone)','2 paths · 6 MB'],['N','clear all marks',null]];
+    let y=r.y+2;
+    acts.forEach(([k,lbl,meta])=>{
+      this.text(px+3,y,'['+k+'] ',C('accent'),null,true); this.text(px+7,y,lbl,C('fg'));
+      if(meta){ this.text(px+7,y+1,meta,C('dim')); y+=2; } else y+=2;
+    });
+    // side: what gets kept
+    const ky=r.y+14, kh=r.h-14;
+    this.box(px,ky,pw,kh,'Protected',C('border'),{titleFg:C('fg')});
+    let y3=ky+2;
+    this.wrap('aikill never touches paths matching your keep-list. Edit with [k].',pw-6).forEach(w=>{ this.text(px+3,y3,w,C('dim')); y3+=1; });
+    y3+=1;
+    ['~/.claude/settings.json','**/CLAUDE.md (tracked in git)','~/.config/github-copilot/apps.json','~/.gemini/settings.json'].forEach(p=>{
+      this.text(px+3,y3,'★',C('info')); this.text(px+5,y3,this.clip(p,pw-8),C('fg')); y3+=1;
+    });
+    y3+=1;
+    this.text(px+3,y3,'+ add pattern  ',C('faint')); this.text(px+18,y3,'[k]',C('accent'),null,true);
+  }
+
+  // ---- view 4: overview dashboard ----
+  drawOverview(r){
+    const C=k=>this.C(k);
+    const lw=Math.floor(r.w*0.52);
+    // hero numbers
+    this.box(r.x,r.y,lw,11,'Reclaimable',C('accent'),{titleFg:C('accent'),bold:true});
+    const big=this.fmt(this.markedSize());
+    const glyph=['█▀▀ ','█   ','▀▀▀ '];
+    this.text(r.x+4,r.y+2,'marked for deletion',C('dim'));
+    this.text(r.x+4,r.y+4,big,C('accent'),null,true);
+    this.text(r.x+4+big.length+2,r.y+4,'of '+this.fmt(this.total())+' found across 8 agents',C('dim'));
+    const bw=lw-10, f=Math.round(bw*this.markedSize()/this.total());
+    this.text(r.x+4,r.y+6,'█'.repeat(f),C('accent'));
+    this.text(r.x+4+f,r.y+6,'░'.repeat(bw-f),C('border'));
+    this.text(r.x+4,r.y+8,'⌫ '+this.markedItems().length+' paths',C('fg'),null,true);
+    this.text(r.x+16,r.y+8,'· ● 12 safe  ◐ 5 review  ★ 3 protected',C('dim'));
+    // per-agent bars
+    this.box(r.x,r.y+11,lw,r.h-11,'By agent',C('border'),{titleFg:C('fg')});
+    const all=this.byAgent().sort((a,b)=>b.size-a.size); const mx=all[0].size;
+    const fitN=Math.floor((r.h-14)/3), ags=all.slice(0,fitN);
+    let y=r.y+13;
+    ags.forEach(a=>{
+      const [afg,abg]=this.agentCol(a.key);
+      this.text(r.x+3,y,' '+a.key+' ',afg,abg,true);
+      this.text(r.x+3+a.key.length+3,y,a.name,C('fg'));
+      const sz=this.fmt(a.size); this.text(r.x+lw-4-sz.length,y,sz,C('fg'),null,true);
+      const bw2=lw-8, f2=Math.max(1,Math.round(bw2*a.size/mx));
+      this.text(r.x+4,y+1,'█'.repeat(f2),afg);
+      this.text(r.x+4+f2,y+1,'░'.repeat(bw2-f2),C('border'));
+      this.text(r.x+lw-40,y,(a.n+' paths · '+this.age(a.stale)+' idle').padStart(24),C('dim'));
+      y+=3;
+    });
+    const rest=all.slice(fitN);
+    if(rest.length) this.text(r.x+4,y,'+ '+rest.length+' more · '+this.fmt(rest.reduce((s,a)=>s+a.size,0))+'   [↓] scroll',C('faint'));
+    // right column
+    const px=r.x+lw+1, pw=r.w-lw-1;
+    this.box(px,r.y,pw,17,'Biggest wins',C('border'),{titleFg:C('fg')});
+    const top=ITEMS.slice().sort((a,b)=>b.size-a.size).slice(0,7);
+    let ty=r.y+2;
+    top.forEach((it,i)=>{
+      const mk=!!this.state.marked[it.id];
+      this.text(px+3,ty,String(i+1).padStart(2)+'.',C('faint'));
+      this.text(px+7,ty,this.clip(it.path,pw-24),mk?C('bad'):C('fg'));
+      const sz=this.fmt(it.size); this.text(px+pw-4-sz.length,ty,sz,C('fg'),null,true);
+      this.text(px+7,ty+1,it.note,C('dim'));
+      ty+=2;
+    });
+    // age histogram
+    this.box(px,r.y+17,pw,r.h-17,'Staleness',C('border'),{titleFg:C('fg')});
+    const buckets=[['< 7 days',ITEMS.filter(i=>i.days<7)],['7–30 days',ITEMS.filter(i=>i.days>=7&&i.days<30)],['1–3 months',ITEMS.filter(i=>i.days>=30&&i.days<90)],['3–12 months',ITEMS.filter(i=>i.days>=90&&i.days<365)],['over a year',ITEMS.filter(i=>i.days>=365)]];
+    let by=r.y+19;
+    const bmax=Math.max.apply(null,buckets.map(b=>b[1].reduce((s,i)=>s+i.size,0)))||1;
+    buckets.forEach(([lbl,its])=>{
+      const sz=its.reduce((s,i)=>s+i.size,0);
+      this.text(px+3,by,lbl.padEnd(13),C('dim'));
+      const bw3=pw-34, f3=Math.round(bw3*sz/bmax);
+      this.text(px+16,by,'█'.repeat(f3),sz&&its[0]&&its[0].days>=90?C('warn'):C('accent'));
+      this.text(px+16+f3,by,'░'.repeat(Math.max(0,bw3-f3)),C('border'));
+      this.text(px+pw-12,by,this.fmt(sz).padStart(8),C('fg'));
+      by+=2;
+    });
+    this.text(px+3,r.y+r.h-2,'[enter] mark everything older than 3 months',C('faint'));
+  }
+
+  // ---- view 5: triage cards ----
+  drawCards(r){
+    const C=k=>this.C(k);
+    const ags=this.byAgent();
+    const cw=Math.floor((r.w-2)/4), ch=11;
+    ags.forEach((a,i)=>{
+      const col=i%4, row=Math.floor(i/4);
+      const x=r.x+col*cw, y=r.y+row*ch;
+      const sel=i===this.state.cardSel;
+      const [afg,abg]=this.agentCol(a.key);
+      this.box(x,y,cw-1,ch-1,null,sel?C('accent'):C('border'));
+      if(sel) this.fill(x+1,y+1,cw-3,ch-3,C('panel'));
+      const bg=sel?C('panel'):null;
+      this.text(x+2,y+1,' '+a.key+' ',afg,abg,true);
+      this.text(x+2,y+3,this.clip(a.name,cw-6),sel?C('selFg'):C('fg'),bg,true);
+      const sz=this.fmt(a.size);
+      this.text(x+2,y+5,sz,afg,bg,true);
+      this.text(x+2+sz.length+1,y+5,'· '+a.n+' paths',C('dim'),bg);
+      const its=ITEMS.filter(t=>t.agent===a.key);
+      const mk=its.filter(t=>this.state.marked[t.id]).length;
+      const bw=cw-6, f=Math.round(bw*its.filter(t=>this.state.marked[t.id]).reduce((s,t)=>s+t.size,0)/(a.size||1));
+      this.text(x+2,y+6,'█'.repeat(f)+'░'.repeat(Math.max(0,bw-f)),mk?C('bad'):C('border'),bg);
+      this.text(x+2,y+7,'last used '+this.age(its.reduce((m,t)=>Math.min(m,t.days),9999))+' ago',C('dim'),bg);
+      this.text(x+2,y+8,mk?('⌫ '+mk+' marked'):'nothing marked',mk?C('bad'):C('faint'),bg,!!mk);
+      this.reg(x,y,cw-1,ch-1,()=>this.setState({cardSel:i}));
+    });
+    // detail strip under the grid
+    const dy=r.y+ch*2, dh=r.h-ch*2;
+    const ag=ags[this.state.cardSel];
+    const items=ITEMS.filter(i=>i.agent===ag.key);
+    this.box(r.x,dy,r.w,dh,ag.name+' · what aikill found',C('accent'),{titleFg:C('accent'),bold:true});
+    let y=dy+2;
+    items.forEach((it,i)=>{
+      if(y>dy+dh-3)return;
+      const mk=!!this.state.marked[it.id];
+      const sel=i===Math.min(this.state.sel,items.length-1);
+      if(sel){ this.fill(r.x+1,y,r.w-2,1,C('sel')); this.put(r.x+1,y,'▌',C('accent'),C('sel')); }
+      const bg=sel?C('sel'):null;
+      this.text(r.x+3,y,mk?'[✓]':'[ ]',mk?C('bad'):C('faint'),bg,true);
+      this.put(r.x+7,y,KIND_ICON[it.kind],C('dim'),bg);
+      this.text(r.x+9,y,this.clip(it.path,46),mk?C('bad'):(sel?C('selFg'):C('fg')),bg,sel);
+      this.text(r.x+58,y,this.clip(it.note,r.w-92),C('dim'),bg);
+      this.text(r.x+r.w-26,y,this.age(it.days),it.days>60?C('warn'):C('dim'),bg);
+      const sz=this.fmt(it.size); this.text(r.x+r.w-12-sz.length,y,sz,C('fg'),bg,true);
+      this.put(r.x+r.w-4,y,it.risk==='safe'?'●':it.risk==='review'?'◐':'★',this.riskCol(it.risk),bg);
+      this.reg(r.x+1,y,r.w-2,1,()=>this.setState({sel:i}));
+      y++;
+    });
+    this.text(r.x+3,dy+dh-2,'[←→] agent   [↑↓] path   [space] mark   [x] mark all safe in this agent',C('faint'));
+  }
+
+  // ---- popups ----
+  centeredBox(w,h,title){
+    const C=k=>this.C(k);
+    const x=Math.floor((COLS-w)/2), y=Math.floor((ROWS-h)/2);
+    for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){ const c=this.buf[j][i]; c.fg=this.dimHex(c.fg,this.state.theme==='dark'?0.45:0.55); }
+    this.fill(x,y,w,h,C('panel'));
+    this.box(x,y,w,h,title,C('accent'),{titleFg:C('accent'),bold:true});
+    return {x,y,w,h};
+  }
+  drawPopup(){
+    const C=k=>this.C(k); const p=this.state.popup;
+    if(p.kind==='confirm'){
+      const m=this.markedItems(); const h=Math.min(ROWS-6,10+m.length);
+      const b=this.centeredBox(76,h,'Delete '+m.length+' paths?');
+      let y=b.y+2;
+      this.text(b.x+3,y,'aikill will remove:',C('fg')); y+=2;
+      m.forEach(it=>{ if(y>b.y+h-6)return;
+        const [afg,abg]=this.agentCol(it.agent);
+        this.text(b.x+3,y,' '+it.agent+' ',afg,abg);
+        this.text(b.x+3+it.agent.length+3,y,this.clip(it.path,44),C('fg'));
+        const sz=this.fmt(it.size); this.text(b.x+b.w-4-sz.length,y,sz,C('dim')); y++; });
+      y+=1;
+      this.text(b.x+3,y,'Total ',C('dim')); this.text(b.x+9,y,this.fmt(this.markedSize()),C('accent'),null,true);
+      this.text(b.x+9+this.fmt(this.markedSize()).length+2,y,'· moved to ~/.aikill/trash, restorable for 7 days',C('dim')); y+=2;
+      this.text(b.x+3,y,'[enter] ',C('accent'),null,true); this.text(b.x+11,y,'delete',C('fg'));
+      this.text(b.x+20,y,'[b] ',C('accent'),null,true); this.text(b.x+24,y,'tar backup first',C('fg'));
+      this.text(b.x+43,y,'[esc] ',C('accent'),null,true); this.text(b.x+49,y,'cancel',C('fg'));
+    }
+    else if(p.kind==='deleting'){
+      const b=this.centeredBox(76,18,'aikill · removing');
+      let y=b.y+2;
+      this.text(b.x+3,y,'$ ',C('good')); this.text(b.x+5,y,'aikill --yes --trash',C('fg'),null,true); y+=2;
+      this.state.delLines.slice(-10).forEach(l=>{ this.text(b.x+3,y,this.clip(l.t,b.w-6),C(l.c)); y++; });
+      const sy=b.y+b.h-2;
+      if(!this.state.delDone){ const sp='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[Math.floor(Date.now()/100)%10]; this.text(b.x+3,sy,sp+' deleting…',C('warn')); }
+      else { this.text(b.x+3,sy,'✓ freed '+this.fmt(this.markedSize())+' · 0 errors   [esc] close',C('good')); }
+    }
+    else if(p.kind==='help'){
+      const b=this.centeredBox(70,22,'aikill · keys');
+      const groups=[['Layouts',[['1','scanner list (npkill-style)'],['2','agent split view'],['3','path tree + bulk rules'],['4','overview dashboard'],['5','triage cards']]],
+        ['Selection',[['space','mark / unmark path'],['a','mark all ● safe'],['n','clear marks'],['d','delete marked']]],
+        ['Other',[['s','cycle sort: size / age / agent'],['/','filter'],['t / T','theme / accent'],['r','rescan'],['q','quit']]]];
+      let y=b.y+2;
+      groups.forEach(([g,rows])=>{ this.text(b.x+3,y,'▍ '+g,C('accent'),null,true); y++;
+        rows.forEach(([k,d])=>{ this.text(b.x+5,y,k,C('fg'),null,true); this.text(b.x+20,y,d,C('dim')); y++; }); y++; });
+    }
+    else if(p.kind==='quit'){
+      const b=this.centeredBox(46,7,'Quit aikill?');
+      this.text(b.x+3,b.y+2,'Nothing has been deleted yet.',C('dim'));
+      this.text(b.x+3,b.y+4,'[q] ',C('accent'),null,true); this.text(b.x+7,b.y+4,'quit',C('fg'));
+      this.text(b.x+14,b.y+4,'[esc] ',C('accent'),null,true); this.text(b.x+20,b.y+4,'stay',C('fg'));
+    }
+  }
+  startDelete(){
+    const m=this.markedItems();
+    const seq=[{t:'resolving 8 agent adapters…',c:'dim'}]
+      .concat(m.map(i=>({t:'✓ trashed  '+i.path+'  ('+this.fmt(i.size)+')',c:'good'})))
+      .concat([{t:'rewriting ~/.aikill/index.json',c:'dim'},{t:'✓ index updated · restore with `aikill restore`',c:'good'}]);
+    this.setState({popup:{kind:'deleting'},delLines:[],delDone:false});
+    let i=0; clearInterval(this._del);
+    this._del=setInterval(()=>{
+      if(i>=seq.length){ clearInterval(this._del); this.setState({delDone:true}); return; }
+      this.setState({delLines:this.state.delLines.concat([seq[i]])}); i++;
+    },220);
+  }
+
+  // ---- input ----
+  onKey(e){
+    const k=e.key, st=this.state, stop=()=>{e.preventDefault();e.stopPropagation();};
+    if(st.view===0){ if(k==='Escape'){ stop(); clearInterval(this._scan); this.setState({view:1,scanPct:100}); } return; }
+    if(st.popup){
+      if(st.popup.kind==='confirm'){
+        if(k==='Escape'){ stop(); this.setState({popup:null}); return; }
+        if(k==='Enter'||k==='b'){ stop(); this.startDelete(); return; }
+        return;
+      }
+      if(k==='Escape'||k==='q'){ stop(); clearInterval(this._del); this.setState({popup:null}); }
+      return;
+    }
+    if(st.fltOn){
+      if(k==='Escape'){ stop(); this.setState({fltOn:false,flt:'',sel:0}); return; }
+      if(k==='Enter'){ stop(); this.setState({fltOn:false}); return; }
+      if(k==='Backspace'){ stop(); this.setState({flt:st.flt.slice(0,-1),sel:0}); return; }
+      if(k.length===1){ stop(); this.setState({flt:st.flt+k,sel:0}); return; }
+      return;
+    }
+    if(k>='1'&&k<='5'){ stop(); this.setState({view:Number(k),sel:0}); return; }
+    if(k==='t'){ stop(); this.setState({theme:st.theme==='dark'?'light':'dark'}); return; }
+    if(k==='T'){ stop(); const a=['indigo','teal','amber']; this.setState({accent:a[(a.indexOf(st.accent)+1)%3]}); return; }
+    if(k==='?'){ stop(); this.setState({popup:{kind:'help'}}); return; }
+    if(k==='q'){ stop(); this.setState({popup:{kind:'quit'}}); return; }
+    if(k==='r'){ stop(); this.setState({view:0}); this.runScan(); return; }
+    if(k==='/'){ stop(); this.setState({fltOn:true,flt:'',sel:0}); return; }
+    if(k==='s'){ stop(); const o=['size','age','agent']; this.setState({sort:o[(o.indexOf(st.sort)+1)%3],sel:0}); return; }
+    if(k==='S'){ stop(); this.setState({sortDir:st.sortDir==='desc'?'asc':'desc',sel:0}); return; }
+    if(k==='a'){ stop(); const m={...st.marked}; ITEMS.filter(i=>i.risk==='safe').forEach(i=>m[i.id]=true); this.setState({marked:m}); return; }
+    if(k==='n'){ stop(); this.setState({marked:{}}); return; }
+    if(k==='d'){ stop(); if(this.markedItems().length) this.setState({popup:{kind:'confirm'}}); return; }
+    const cur=this.currentItem();
+    if(k===' '){ stop(); if(cur){ const m={...st.marked}; if(m[cur.id]) delete m[cur.id]; else m[cur.id]=true; this.setState({marked:m}); } return; }
+    // navigation per view
+    if(st.view===3){
+      const rows=this.treeRows();
+      if(k==='ArrowDown'||k==='j'){ stop(); this.setState({treeSel:Math.min(rows.length-1,st.treeSel+1)}); return; }
+      if(k==='ArrowUp'||k==='k'){ stop(); this.setState({treeSel:Math.max(0,st.treeSel-1)}); return; }
+      return;
+    }
+    const len=this.currentListLen();
+    if(k==='ArrowDown'||k==='j'){ stop(); this.setState({sel:Math.min(len-1,st.sel+1)}); return; }
+    if(k==='ArrowUp'||k==='k'){ stop(); this.setState({sel:Math.max(0,st.sel-1)}); return; }
+    if(st.view===2){
+      if(k==='ArrowRight'||k==='l'){ stop(); this.setState({agentSel:Math.min(7,st.agentSel+1),sel:0}); return; }
+      if(k==='ArrowLeft'||k==='h'){ stop(); this.setState({agentSel:Math.max(0,st.agentSel-1),sel:0}); return; }
+    }
+    if(st.view===5){
+      if(k==='ArrowRight'||k==='l'){ stop(); this.setState({cardSel:Math.min(7,st.cardSel+1),sel:0}); return; }
+      if(k==='ArrowLeft'||k==='h'){ stop(); this.setState({cardSel:Math.max(0,st.cardSel-1),sel:0}); return; }
+    }
+  }
+  currentListLen(){
+    const st=this.state;
+    if(st.view===1) return this.list().length;
+    if(st.view===2) return ITEMS.filter(i=>i.agent===AGENT_ORDER[st.agentSel]).length;
+    if(st.view===5) return ITEMS.filter(i=>i.agent===AGENT_ORDER[st.cardSel]).length;
+    return ITEMS.length;
+  }
+  currentItem(){
+    const st=this.state;
+    if(st.view===1) return this.list()[st.sel];
+    if(st.view===2){ const l=ITEMS.filter(i=>i.agent===AGENT_ORDER[st.agentSel]); return l[Math.min(st.sel,l.length-1)]; }
+    if(st.view===3){ const r=this.treeRows()[st.treeSel]; return r&&r.item; }
+    if(st.view===5){ const l=ITEMS.filter(i=>i.agent===AGENT_ORDER[st.cardSel]); return l[Math.min(st.sel,l.length-1)]; }
+    return null;
+  }
+  onClick(e){
+    const tw=COLS*this.cellW, th=ROWS*this.cellH;
+    const ox=(window.innerWidth-tw)/2, oy=(window.innerHeight-th)/2;
+    const cx=Math.floor((e.clientX-ox)/this.cellW), cy=Math.floor((e.clientY-oy)/this.cellH);
+    for(let i=this.click.length-1;i>=0;i--){ const r=this.click[i]; if(cx>=r.x&&cx<r.x+r.w&&cy>=r.y&&cy<r.y+r.h){ r.fn(); return; } }
+  }
+
+  toEl(){
+    const rows=[]; const cw=this.cellW, ch=this.cellH;
+    for(let y=0;y<ROWS;y++){
+      const spans=[]; let run=null;
+      for(let x=0;x<COLS;x++){
+        const c=this.buf[y][x]; const key=c.fg+'|'+(c.bg||'-')+'|'+(c.bold?1:0);
+        if(run&&run.key===key) run.text+=c.ch;
+        else { if(run)spans.push(run); run={key,text:c.ch,fg:c.fg,bg:c.bg,bold:c.bold}; }
+      }
+      if(run)spans.push(run);
+      rows.push(React.createElement('div',{key:y,className:'term-row',style:{height:ch+'px',lineHeight:ch+'px'}},
+        spans.map((s,i)=>React.createElement('span',{key:i,style:{color:s.fg,background:s.bg||undefined,fontWeight:s.bold?700:400}},s.text))));
+    }
+    return React.createElement('div',{style:{fontFamily:"'JetBrains Mono', ui-monospace, monospace",fontSize:this.fs+'px',lineHeight:ch+'px',
+      background:this.C('bg'),color:this.C('fg'),width:(COLS*cw)+'px',height:(ROWS*ch)+'px',whiteSpace:'pre',overflow:'hidden',
+      borderRadius:'5px',boxShadow:'0 24px 80px rgba(0,0,0,0.5)',userSelect:'none'}},rows);
+  }
+  renderVals(){ return { screenEl: this.compose() }; }
+}
+</script>
+</body>
+</html>

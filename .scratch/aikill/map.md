@@ -1,0 +1,76 @@
+# aikill — Wayfinder map
+
+Label: wayfinder:map
+
+## Destination
+
+A working `aikill` — a Rust + ratatui TUI, Nx-managed, distributed via `npx aikill` (no install)
+— that does for AI-agent leftovers (Claude Code, Codex, GitHub Copilot, Cursor, Gemini CLI, Aider,
+Continue, Windsurf) what `npkill` does for `node_modules`: scan, size, triage, and safely delete.
+
+This map **carries execution** (see Notes): its tickets don't stop at decisions, they scaffold the
+workspace and build the thing. "Done" is `npx aikill` working end to end, locally and eventually
+via a real npm publish, on macOS, Linux and Windows.
+
+The UI/UX is not being designed here — it's already fixed, at high fidelity, in
+[`design/Aikill.dc.html`](../../design/Aikill.dc.html) + [`design/README.md`](../../design/README.md).
+This map only decides what those two files leave open: architecture, per-agent path detection,
+config/CLI surface, and the release pipeline.
+
+## Notes
+
+- **UX source of truth**: `design/Aikill.dc.html` (interactive HTML mock) + `design/README.md`
+  (handoff doc) are canonical for every screen, color, keybinding and interaction. Never redesign
+  UX in a ticket — if implementation surfaces a UX gap, port the resolution back into those two
+  files, don't fork the truth into a separate spec. Tickets here only cover what those files leave
+  open (architecture, path detection, config, CLI, release).
+- **Reference template**: [tinesoft/spectatui](https://github.com/tinesoft/spectatui) (`develop`
+  branch) is the structural and pipeline template, mirrored as closely as sensibly possible:
+  - pnpm + Nx + `@monodon/rust` plugin, `nx.json` fixed-release versioning, Nx Cloud.
+  - Crate split: `<name>-core` (domain/logic, no UI) + `<name>` (binary: app/config/event/theme/ui)
+    → here, `aikill-core` (scanner, adapters, model) + `aikill` (app/config/event/theme/ui).
+  - husky + commitlint + lint-staged gating conventional commits; `nx release` drives version bump
+    + changelog + git tag from those commits.
+  - CI (`ci.yml`, runs on `develop`): check/test/lint (clippy)/fmt/commitlint jobs.
+  - Release (`release.yml`, runs on `main`): test → version (`nx release`) → build matrix
+    (`x86_64`/`aarch64-unknown-linux-gnu` via `cross`, `x86_64`/`aarch64-apple-darwin`,
+    `x86_64-pc-windows-msvc` + MSI via `cargo-wix`) → attest → upload to GitHub Release → publish.
+  - **Delta from spectatui**: spectatui's publish step only does crates.io. aikill's publish step
+    must do crates.io **and** GitHub Release binaries **and** `install.sh` **and** npm — the npx
+    requirement is non-negotiable, so an npm-publish job (per-platform `optionalDependencies`
+    packages + a thin main package, per `design/README.md`'s "Notes for implementation") is new
+    work, not a straight copy.
+- **Platforms**: macOS (arm64, x64), Linux (x64, arm64, gnu), Windows (x64, msvc). Matches
+  spectatui's matrix exactly.
+- **Agent scope (v1)**: claude, codex, copilot, cursor, gemini, aider, continue, windsurf — matches
+  the `AgentId` enum already fixed in `design/README.md`'s Target model.
+- **Config persistence**: `~/.aikill/config.toml` — theme/accent choice, user keep-list patterns,
+  custom scan roots. Trash/restore already sketched in `design/README.md` (`~/.aikill/trash`,
+  `~/.aikill/index.json`, 7-day retention).
+- **Skills every session should consult**: `/grilling` + `/domain-modeling` for grilling tickets;
+  `/research` for research tickets (dispatched as subagents, findings on `research/<name>`
+  branches); `/prototype` if a UI question needs a throwaway check against `Aikill.dc.html`.
+
+## Decisions so far
+
+_(none yet — this map was just charted)_
+
+## Not yet specified
+
+- **Scanner implementation** (parallel walk + adapter trait design) — waits on all 8 per-agent
+  path-detection tickets and the orphan-detection ticket; too early to shape the adapter interface
+  precisely until we know how uniform (or not) the 8 agents' path/orphan signals turn out to be.
+- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — waits
+  on the workspace scaffold and the model layer (`Target`, `AppState`) existing; will graduate into
+  one ticket per screen/modal once those exist.
+- **CI/release pipeline build-out** (the actual `.github/workflows/*.yml`, mirroring spectatui) —
+  waits on the workspace scaffold (needs real crates/packages to build) and the npm-packaging
+  ticket (needs the package names/shim design it produces).
+- **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
+  tests) — sharpenable once the scanner/model design and CLI surface exist.
+- **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
+  spectatui's docs once the tool is real.
+
+## Out of scope
+
+_(none identified yet)_
