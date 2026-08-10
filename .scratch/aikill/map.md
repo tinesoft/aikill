@@ -61,6 +61,17 @@ config/CLI surface, and the release pipeline.
   dotfiles (config = Keep, caches = Safe), project-local `.aider*` family (single append-only
   `.aider.chat.history.md` transcript, not per-session files); orphan detection doesn't apply
   (no global project manifest — state lives inside the repo it belongs to).
+- [Agent path detection: Codex](issues/02-agent-path-codex.md) — everything under one
+  `$CODEX_HOME` root (`~/.codex`), project-local `<repo>/.codex/` is config/rules-only gated on a
+  global trust table; orphan detection via `~/.codex/config.toml`'s `[projects."<path>"]` keys.
+- [Agent path detection: Continue](issues/07-agent-path-continue.md) — one `~/.continue` root
+  shared across VS Code/JetBrains/CLI; sessions stored globally (not nested per project) and each
+  carries an explicit `workspaceDirectory` field — clean first-party orphan signal. Upstream repo
+  is now unmaintained/read-only (doesn't invalidate the paths).
+- [Agent path detection: Gemini CLI](issues/05-agent-path-gemini.md) — one `~/.gemini` root on
+  all OSes; project-local `.gemini/` is mostly git-tracked config, ephemeral state lives globally
+  keyed by a slug. Strong orphan signal: `~/.gemini/projects.json` maps path→slug plus a
+  `.project_root` marker file per project dir.
 
 ## Not yet specified
 
