@@ -53,7 +53,14 @@ config/CLI surface, and the release pipeline.
 
 ## Decisions so far
 
-_(none yet — this map was just charted)_
+- [Agent path detection: Claude Code](issues/01-agent-path-claude.md) — two global roots
+  (`~/.claude/` + `~/.claude.json`, `CLAUDE_CONFIG_DIR`-relocatable), session transcripts under
+  `~/.claude/projects/<sanitized-path>/`, most subdirs already self-cleaning (Safe); orphan
+  detection via `~/.claude.json`'s `projects` keys (mirrors `claude project purge`).
+- [Agent path detection: Aider](issues/06-agent-path-aider.md) — global `~/.aider/` + home
+  dotfiles (config = Keep, caches = Safe), project-local `.aider*` family (single append-only
+  `.aider.chat.history.md` transcript, not per-session files); orphan detection doesn't apply
+  (no global project manifest — state lives inside the repo it belongs to).
 
 ## Not yet specified
 
