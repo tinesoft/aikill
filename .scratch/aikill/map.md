@@ -72,6 +72,12 @@ config/CLI surface, and the release pipeline.
   all OSes; project-local `.gemini/` is mostly git-tracked config, ephemeral state lives globally
   keyed by a slug. Strong orphan signal: `~/.gemini/projects.json` maps path→slug plus a
   `.project_root` marker file per project dir.
+- [Agent path detection: GitHub Copilot](issues/03-agent-path-copilot.md) — three real surfaces
+  (VS Code extension, standalone Copilot CLI, JetBrains/LSP editors), not four (`gh copilot` is
+  deprecated, `copilot-language-server` has no cache of its own); biggest reclaim target is a
+  versioned binary/package cache. No project-local footprint at all. Orphan signal via
+  `workspace.yaml`'s `git_root`, `permissions-config.json`'s path-keyed map, or VS Code's
+  `session-store.db` `cwd`/`repository` columns.
 
 ## Not yet specified
 
