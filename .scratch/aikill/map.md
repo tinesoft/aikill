@@ -78,6 +78,16 @@ config/CLI surface, and the release pipeline.
   versioned binary/package cache. No project-local footprint at all. Orphan signal via
   `workspace.yaml`'s `git_root`, `permissions-config.json`'s path-keyed map, or VS Code's
   `session-store.db` `cwd`/`repository` columns.
+- [Agent path detection: Cursor](issues/04-agent-path-cursor.md) — VS Code fork; chat/composer
+  history lives inside `state.vscdb`'s `cursorDiskKV` table, not separate transcript files
+  (classified Review, not Safe — Cursor warns manual deletion of the DB breaks history). Biggest
+  Safe win: `CachedExtensionVSIXs/`. Orphan signal via `workspaceStorage/<hash>/workspace.json`'s
+  `folder` URI, though it doesn't reach the chat content in the global DB.
+- [Agent path detection: Windsurf](issues/08-agent-path-windsurf.md) — VS Code fork; biggest Safe
+  wins are a bundled Chromium browser (`ws-browser/`) and a semantic code-embedding index, both
+  under `~/.codeium/windsurf/`. Sessions are opaque per-conversation protobuf files. Orphan signal
+  via the standard VS-Code-fork `workspaceStorage/<hash>/workspace.json` folder path. Cognition's
+  acquisition is already visible on-disk (`.devin/rules/` now preferred over `.windsurf/rules/`).
 
 ## Not yet specified
 
