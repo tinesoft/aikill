@@ -117,6 +117,18 @@ config/CLI surface, and the release pipeline.
   `AGENTS.md`/`AGENTS.local.md`. Orphan detection weaker/unconfirmed here — no documented central
   project registry like Gemini CLI's, only an undocumented `workspace` field in each session's
   metadata; no retention policy found either, so mtime-based staleness is the fallback signal.
+- [Agent path detection: Goose](issues/18-agent-path-goose.md) — uses XDG paths on macOS *and*
+  Linux (`~/.config/goose`, `~/.local/share/goose`, `~/.local/state/goose`), unlike most macOS
+  tools. `.goose/recipes/` confirmed dual-scope (global + project-local), classified Review.
+  Orphan detection via `sessions.db`'s documented `working_dir` column. Project moved from Block to
+  the Agentic AI Foundation (repo/docs URLs changed, on-disk paths unaffected).
+- [Agent path detection: Devin for Terminal](issues/21-agent-path-devin.md) — fully independent
+  product from Devin Desktop/Windsurf with its own global storage (XDG-style, `~/.config/devin`,
+  `~/.devin`, `~/.local/share/devin`, `~/.cache/devin`), but `.devin/rules/*.md` is a *genuinely
+  shared* project-local path with Windsurf — can't attribute to one tool from the path alone.
+  Landmine: an unrelated third-party `devin-cli` PyPI package writes to the same
+  `~/.config/devin/config.json` path, so content-sniffing (not path-matching) is needed to confirm
+  it's Cognition's tool. Session storage format is undocumented — no orphan detection yet.
 
 ## Not yet specified
 
@@ -125,7 +137,11 @@ config/CLI surface, and the release pipeline.
   precisely until we know how uniform (or not) the agents' path/orphan signals turn out to be. Must
   also handle **shared rules-file dedup**: multiple agents (Zed, Cursor, Windsurf, Cline, Continue,
   Copilot, …) read from an overlapping cross-tool rules-file priority list, so the same on-disk
-  file can't be attributed to — or deleted as — more than one agent's target.
+  file can't be attributed to — or deleted as — more than one agent's target. And **path collisions
+  with unrelated third-party tools**: at least one confirmed case (Devin — a same-named,
+  unaffiliated PyPI `devin-cli` package writes to the identical config path) means the adapter
+  trait likely needs a content-sniff/ownership check, not just a path match, at least for some
+  agents.
 - **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — waits
   on the workspace scaffold and the model layer (`Target`, `AppState`) existing; will graduate into
   one ticket per screen/modal once those exist.
