@@ -141,6 +141,22 @@ config/CLI surface, and the release pipeline.
   procedure) — **don't attempt orphan detection on `ModularData` without further verification**.
   No Linux path documented for `ModularData` at all (inferred, unverified). Lower confidence
   overall than most other tickets — not installed locally, docs are a client-rendered SPA.
+- [Agent path detection: Factory Droid](issues/22-agent-path-factory-droid.md) — single
+  `~/.factory/` root. Session transcripts at `~/.factory/projects/<project-id>/<session-id>.jsonl`,
+  but the `<project-id>` naming scheme is undocumented (docs elide it) — the one real
+  orphan-detection gap, needs a live install to reverse-engineer.
+- [Agent path detection: opencode](issues/19-agent-path-opencode.md) — four separate XDG dirs, no
+  Windows-native branch (confirmed open upstream bug). Most distinctive finding: project identity
+  is the repo's **root commit SHA**, not a path — aikill should query the `project`/`worktree`
+  columns in the live `opencode.db` SQLite store (read-only) rather than path-match, a cleaner
+  orphan signal than most other agents once implemented. Ships its own `opencode uninstall`
+  command whose source independently corroborates the Safe/Review/Keep split found here.
+- [Agent path detection: Kilo Code](issues/24-agent-path-kilocode.md) — underwent a ground-up
+  rebuild in April 2026; **two storage eras coexist on disk** for anyone who updated across it, and
+  the migration doesn't appear to delete the old (legacy VS Code `globalStorage`) tree — a prime
+  orphaned-leftover target in its own right. Current era mirrors opencode's XDG/SQLite shape (it's
+  an opencode fork) but with a real orphan-detection gap: no confirmed per-session workspace field
+  in the current `kilo.db`, unlike the legacy store or most other IDE-extension agents.
 
 ## Not yet specified
 
