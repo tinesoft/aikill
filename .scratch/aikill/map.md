@@ -101,12 +101,24 @@ config/CLI surface, and the release pipeline.
   under `~/.codeium/windsurf/`. Sessions are opaque per-conversation protobuf files. Orphan signal
   via the standard VS-Code-fork `workspaceStorage/<hash>/workspace.json` folder path. Cognition's
   acquisition is already visible on-disk (`.devin/rules/` now preferred over `.windsurf/rules/`).
+- [Agent path detection: Zed](issues/17-agent-path-zed.md) — native Rust/GPUI, not a VS Code
+  fork; unusually splits config (`~/.config/zed/`, macOS included) from data
+  (`~/Library/Application Support/Zed/` etc., holding the Agent panel's `threads.db`). Threads have
+  **no project/workspace column at all** — no per-thread orphan detection possible, treat as one
+  global review-risk blob. Also surfaced a cross-agent finding: Zed reads a shared rules-file
+  priority list (`.rules`, `.cursorrules`, `.windsurfrules`, `.clinerules`,
+  `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, …) — several agent
+  adapters will claim the same file, so the scanner must dedupe rather than double-count these
+  (flagged in Not yet specified below).
 
 ## Not yet specified
 
-- **Scanner implementation** (parallel walk + adapter trait design) — waits on all 8 per-agent
+- **Scanner implementation** (parallel walk + adapter trait design) — waits on all per-agent
   path-detection tickets and the orphan-detection ticket; too early to shape the adapter interface
-  precisely until we know how uniform (or not) the 8 agents' path/orphan signals turn out to be.
+  precisely until we know how uniform (or not) the agents' path/orphan signals turn out to be. Must
+  also handle **shared rules-file dedup**: multiple agents (Zed, Cursor, Windsurf, Cline, Continue,
+  Copilot, …) read from an overlapping cross-tool rules-file priority list, so the same on-disk
+  file can't be attributed to — or deleted as — more than one agent's target.
 - **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — waits
   on the workspace scaffold and the model layer (`Target`, `AppState`) existing; will graduate into
   one ticket per screen/modal once those exist.
