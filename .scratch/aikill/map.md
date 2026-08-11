@@ -157,6 +157,12 @@ config/CLI surface, and the release pipeline.
   orphaned-leftover target in its own right. Current era mirrors opencode's XDG/SQLite shape (it's
   an opencode fork) but with a real orphan-detection gap: no confirmed per-session workspace field
   in the current `kilo.db`, unlike the legacy store or most other IDE-extension agents.
+- [Agent path detection: Qwen Code](issues/25-agent-path-qwen.md) — confirms the Gemini CLI fork
+  lineage at the top level (single `~/.qwen/` root) but diverges sharply on per-project keying: two
+  independent, **unregistered** hash schemes (no `projects.json`-equivalent registry or marker
+  file exists anywhere in source), so orphan detection requires opening each chat transcript and
+  reading its embedded `cwd` field rather than one cheap machine-wide lookup. Ships its own
+  retention sweep for some subpaths but, unlike Gemini, does not auto-prune chat transcripts.
 
 ## Not yet specified
 
