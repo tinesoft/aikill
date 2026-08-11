@@ -163,6 +163,11 @@ config/CLI surface, and the release pipeline.
   file exists anywhere in source), so orphan detection requires opening each chat transcript and
   reading its embedded `cwd` field rather than one cheap machine-wide lookup. Ships its own
   retention sweep for some subpaths but, unlike Gemini, does not auto-prune chat transcripts.
+- [Agent path detection: Cline](issues/16-agent-path-cline.md) — standard VS Code extension
+  storage, no exotic layering; good orphan signal via `HistoryItem.cwdOnTaskInitialization` in the
+  shared `state.vscdb`. Also ships a newer, fully independent standalone CLI/SDK ("ClineCore") with
+  its own separate `~/.cline/` tree — a machine can have either, both, or neither surface, both
+  need their own adapter logic.
 
 ## Not yet specified
 
