@@ -110,6 +110,13 @@ config/CLI surface, and the release pipeline.
   `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, …) — several agent
   adapters will claim the same file, so the scanner must dedupe rather than double-count these
   (flagged in Not yet specified below).
+- [Agent path detection: RovoDev](issues/23-agent-path-rovodev.md) — closed-source, researched
+  from Atlassian docs only (not installed locally). Almost everything under one `~/.rovodev/` root;
+  confirms spec-kit's premise that `.rovodev/skills/`, prompt wrappers and `prompts.yml` are
+  project-local, git-shareable artifacts (Review/Keep, not scanner junk) alongside root-level
+  `AGENTS.md`/`AGENTS.local.md`. Orphan detection weaker/unconfirmed here — no documented central
+  project registry like Gemini CLI's, only an undocumented `workspace` field in each session's
+  metadata; no retention policy found either, so mtime-based staleness is the fallback signal.
 
 ## Not yet specified
 
