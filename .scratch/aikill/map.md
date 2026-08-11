@@ -42,8 +42,21 @@ config/CLI surface, and the release pipeline.
     work, not a straight copy.
 - **Platforms**: macOS (arm64, x64), Linux (x64, arm64, gnu), Windows (x64, msvc). Matches
   spectatui's matrix exactly.
-- **Agent scope (v1)**: claude, codex, copilot, cursor, gemini, aider, continue, windsurf — matches
-  the `AgentId` enum already fixed in `design/README.md`'s Target model.
+- **Agent scope (v1)**: expanded from the original 8 to 20, after cross-checking
+  [spec-kit's supported-agents list](https://github.github.io/spec-kit/reference/integrations.html#supported-ai-coding-agents)
+  (50+ agents) and choosing a curated mainstream subset rather than the full list:
+  - Original 8 (from `design/README.md`'s `AgentId` enum): claude, codex, copilot, cursor, gemini,
+    aider, continue, windsurf.
+  - Added: amp, cline, zed, goose, opencode, junie, devin (Devin for Terminal), droid (Factory
+    Droid), rovodev, kilocode (Kilo Code), qwen (Qwen Code), trae.
+  - Deliberately deferred (spec-kit lists them but they're long-tail/regional — not in v1, can be
+    added later the same way): Alquimia AI, Antigravity, Auggie CLI, CodeBuddy CLI, Command Code,
+    Grok Build, Hermes, IBM Bob, Kimi Code, Kiro CLI, Lingma, Mistral Vibe, Oh My Pi, Pi Coding
+    Agent, Qoder CLI, SHAI, ZCode, Firebender, Forge. Not out-of-scope in the "ruled out" sense —
+    just not prioritized for v1.
+  - `design/README.md`'s `AgentId` enum (Target model, currently only listing the original 8) needs
+    a one-line update to add the 12 new variants — a mechanical port-back, not a redesign, since it's
+    just enum values, not a visual decision.
 - **Config persistence**: `~/.aikill/config.toml` — theme/accent choice, user keep-list patterns,
   custom scan roots. Trash/restore already sketched in `design/README.md` (`~/.aikill/trash`,
   `~/.aikill/index.json`, 7-day retention).
@@ -104,6 +117,11 @@ config/CLI surface, and the release pipeline.
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
+- **Chip colors + layout headroom for 20 agents** — `design/README.md`'s agent-chip color table
+  only defines fg/bg pairs for the original 8, and the Triage view is a fixed 2-row × 4-card grid
+  sized for 8. Both need a design pass (a `/prototype` ticket against `Aikill.dc.html`, not just an
+  ad hoc pick) once it's clear whether all 20 render at once or the UI needs pagination/scrolling —
+  not sharp enough to ticket yet.
 
 ## Out of scope
 
