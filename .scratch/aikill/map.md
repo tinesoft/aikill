@@ -168,6 +168,15 @@ config/CLI surface, and the release pipeline.
   shared `state.vscdb`. Also ships a newer, fully independent standalone CLI/SDK ("ClineCore") with
   its own separate `~/.cline/` tree — a machine can have either, both, or neither surface, both
   need their own adapter logic.
+- [Agent path detection: Amp](issues/15-agent-path-amp.md) — one JSON file per thread
+  (`~/.local/share/amp/threads/T-<uuid>.json`), and each embeds the workspace's absolute path as a
+  `file://` URI plus its git remote — a strong, direct per-thread orphan signal with no heuristics
+  needed. Uses `~/.config`/`~/.local/share` dotfile layout on Windows too, unlike most Electron
+  agents. Cache directory and default log path are docs-silent.
+
+All 20 agent path-detection tickets (the original 8 plus the 12 added when scope expanded to
+spec-kit's list) are now resolved — [Agent path detection: orphan-detection logic
+consolidation](issues/14-orphan-detection-logic.md) is unblocked and next up.
 
 ## Not yet specified
 
