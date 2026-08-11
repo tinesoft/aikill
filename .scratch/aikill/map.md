@@ -129,6 +129,18 @@ config/CLI surface, and the release pipeline.
   Landmine: an unrelated third-party `devin-cli` PyPI package writes to the same
   `~/.config/devin/config.json` path, so content-sniffing (not path-matching) is needed to confirm
   it's Cognition's tool. Session storage format is undocumented — no orphan detection yet.
+- [Agent path detection: Junie](issues/20-agent-path-junie.md) — not standalone; ships inside
+  JetBrains' `ml-llm` plugin (codename `matterhorn`), so it lives in standard per-product
+  JetBrains Config/Cache/Logs dirs, plus a separate shared `~/.junie/` home used by both the IDE
+  plugin and the standalone CLI. Orphan detection weak — per-project logs are keyed by project
+  **name**, not an absolute path/hash, so a renamed or deleted repo isn't reliably detectable.
+- [Agent path detection: Trae](issues/26-agent-path-trae.md) — VS-Code-fork, ByteDance. Two
+  separate, cross-referenced-nowhere chat-storage layers found: the standard VS-Code-fork
+  `state.vscdb` layer, and a Trae-specific `ModularData/` AI-agent store whose docs give no
+  evidence of per-project partitioning (wholesale wipe is the documented "fix a broken chat"
+  procedure) — **don't attempt orphan detection on `ModularData` without further verification**.
+  No Linux path documented for `ModularData` at all (inferred, unverified). Lower confidence
+  overall than most other tickets — not installed locally, docs are a client-rendered SPA.
 
 ## Not yet specified
 
