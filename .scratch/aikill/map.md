@@ -192,6 +192,16 @@ spec-kit's list) are now resolved.
   Nx Cloud signup), `repository`/`homepage` fields (no GitHub remote exists yet), and whether the
   root `package.json` or a separate package is the real npx entry point (npm-packaging ticket's
   call). Nothing committed yet.
+- [CLI & headless surface](issues/10-cli-headless-surface.md) — `clap` v4 derive, confirmed from
+  spectatui's `Cargo.toml`. Flags (not a subcommand) drive headless mode on the root command,
+  triggered by presence of any headless flag, TTY-independent; `restore` is the one real
+  subcommand (bare = interactive picker, `--all`/`<id>` + `--yes` headless, `--list --json` for
+  scripting), no `scan`/`config` subcommands. `--safe`/`--older-than <Nd|Nw|Ny>`/`--agent`/`--root`/
+  `--config` select; `--yes` executes (omitted = implicit dry-run plan, exit 0); `--force`/
+  `--purge` bypass trash and are the only way to reach `Risk::Review` headlessly (`Keep` stays
+  undeletable). One `--json` schema for both plan and executed runs, reusing `Target`'s `Serialize`
+  derive. Exit codes 0/1/2/3 (success/usage/scan-error/partial-delete-failure). No `--trash` flag
+  (mock was illustrative). Unblocks [Trash/restore mechanics](issues/12-trash-restore-mechanics.md).
 
 ## Not yet specified
 
