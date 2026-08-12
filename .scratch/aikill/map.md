@@ -210,7 +210,15 @@ spec-kit's list) are now resolved.
   mock's `roots ~/ · ~/code` line with a distinct, unrelated concept from the CLI ticket's
   `--root` — walks user code dirs for project-local per-repo targets, config-only in v1, no CLI
   override. Added `Project Scan Root` to `CONTEXT.md`.
-
+- [Trash/restore mechanics](issues/12-trash-restore-mechanics.md) — `index.json` holds an array of
+  new `TrashItem` records (id, original_path, a dedicated `trashed_path` subdir per item so names
+  never collide, agent, kind, size, trashed_at; days-remaining always derived, never stored).
+  `rename()` first, copy+delete fallback across filesystems, all-or-nothing. A new Retention Sweep
+  concept runs at the start of every invocation (TUI or headless), purges expired items, and
+  surfaces what it purged or failed to purge as a one-line notice rather than staying silent.
+  `index.json` writes are temp-file+atomic-rename; missing = empty trash, corrupt = backed up to
+  `.bak` and treated as empty. Restore conflicts (original path re-occupied) are refused per-item,
+  not fatal to a batch restore. Added `TrashItem` and `Retention Sweep` to `CONTEXT.md`.
 ## Not yet specified
 
 - **Scanner implementation** (parallel walk + adapter trait design) — path/orphan signals and the
@@ -226,13 +234,13 @@ spec-kit's list) are now resolved.
   workspace scaffold now exists; still waits on the model layer (`Target`, `AppState`) being built
   out in `aikill-core` (currently an empty lib). Will graduate into one ticket per screen/modal once
   that exists.
-- **CI/release pipeline build-out** (the actual `.github/workflows/*.yml`, mirroring spectatui) —
-  the workspace scaffold (real crates to build) now exists; still waits on the npm-packaging ticket
-  (needs the package names/shim design it produces).
 - **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
+- **CI/release pipeline build-out** (the actual `.github/workflows/*.yml`, mirroring spectatui) —
+  the workspace scaffold (real crates to build) now exists; still waits on the npm-packaging ticket
+  (needs the package names/shim design it produces).
 - **Chip colors + layout headroom for 20 agents** — `design/README.md`'s agent-chip color table
   only defines fg/bg pairs for the original 8, and the Triage view is a fixed 2-row × 4-card grid
   sized for 8. Both need a design pass (a `/prototype` ticket against `Aikill.dc.html`, not just an

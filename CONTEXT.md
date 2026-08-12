@@ -43,3 +43,20 @@ CLI's `--root` flag, which only overrides the fixed `$HOME`-equivalent base that
 hardcoded global paths hang off and carries no depth concept; the two don't interact.
 _Avoid_: scan root, `--root` (ambiguous with the CLI flag — say "Project Scan Root" for this
 concept).
+
+**TrashItem**:
+The record persisted per trashed `Target` in `~/.aikill/index.json`, identified by a short
+collision-checked `id` and carrying its `original_path` (for restore), `trashed_path` (its own
+`~/.aikill/trash/<id>/` subdirectory), `agent`, `kind`, `size_bytes`, `file_count`, and
+`trashed_at`. Days-remaining in the 7-day retention window is always derived from `trashed_at`,
+never stored. A `TrashItem` is created when a `Target` is deleted without `--force`/`--purge`, and
+removed either by a successful restore or by the Retention Sweep.
+_Avoid_: trash entry, trashed target (say "TrashItem" — it's the record, distinct from the
+`Target` it was created from).
+
+**Retention Sweep**:
+The foreground, on-invocation check — no daemon or cron — that runs at the very start of every
+aikill invocation, TUI or headless, before any scan, plan, or restore listing is shown. It purges
+`TrashItem`s more than 7 days past their `trashed_at`, reporting what it purged (or what it failed
+to purge) as a one-line notice rather than staying silent or erroring the whole run.
+_Avoid_: garbage collection, cleanup (too generic — this is specifically the trash-expiry check).
