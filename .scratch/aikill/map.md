@@ -175,27 +175,42 @@ config/CLI surface, and the release pipeline.
   agents. Cache directory and default log path are docs-silent.
 
 All 20 agent path-detection tickets (the original 8 plus the 12 added when scope expanded to
-spec-kit's list) are now resolved — [Agent path detection: orphan-detection logic
-consolidation](issues/14-orphan-detection-logic.md) is unblocked and next up.
+spec-kit's list) are now resolved.
+- [Agent path detection: orphan-detection logic consolidation](issues/14-orphan-detection-logic.md)
+  — `Target` gets a new `orphaned: OrphanStatus` field, four states (`NotApplicable` / `Unknown` /
+  `NotOrphaned` / `Orphaned(Confidence)`, `Confidence` = `Confirmed`/`Inferred`), strictly additive
+  to `Risk` — see [ADR-0001](../../docs/adr/0001-orphan-status-is-confidence-tiered-and-additive-to-risk.md)
+  and the new [`CONTEXT.md`](../../CONTEXT.md). Classified all 20 agents into the four buckets;
+  Cursor/Windsurf's shared-DB content is a separate non-orphanable global `Target`, not modeled as
+  reclaimable per-project; Devin's third-party path collision gets an adapter-level
+  ownership-verification hook, not a universal rule; shared rules-file dedup stays punted to
+  scanner-implementation.
+- [Scaffold the Nx workspace](issues/09-scaffold-workspace.md) — mirrors spectatui's `develop`
+  branch (pnpm + Nx + `@monodon/rust`, fixed-release `nx.json`, husky/commitlint/lint-staged);
+  crates `aikill-core` (empty lib) + `aikill` (binary, `clap`-based `--version`/`--help` only).
+  `pnpm nx run-many -t build/test/lint/fmt` all pass. Deferred: `nxCloudId` (needs the user's own
+  Nx Cloud signup), `repository`/`homepage` fields (no GitHub remote exists yet), and whether the
+  root `package.json` or a separate package is the real npx entry point (npm-packaging ticket's
+  call). Nothing committed yet.
 
 ## Not yet specified
 
-- **Scanner implementation** (parallel walk + adapter trait design) — waits on all per-agent
-  path-detection tickets and the orphan-detection ticket; too early to shape the adapter interface
-  precisely until we know how uniform (or not) the agents' path/orphan signals turn out to be. Must
-  also handle **shared rules-file dedup**: multiple agents (Zed, Cursor, Windsurf, Cline, Continue,
+- **Scanner implementation** (parallel walk + adapter trait design) — path/orphan signals and the
+  `OrphanStatus` model are now settled (see orphan-detection logic consolidation, above); what's
+  still fog is the adapter trait shape itself: how an adapter reports `Target`s (filesystem walk
+  vs. SQLite query — several agents need `state.vscdb`/`opencode.db`/`kilo.db`/`threads.db`/
+  `sessions.db`/`session-store.db` reads, not just file/mtime inspection), where the optional
+  "verify ownership" hook (needed for Devin's `devin-cli` path collision) plugs into that trait,
+  and **shared rules-file dedup**: multiple agents (Zed, Cursor, Windsurf, Cline, Continue,
   Copilot, …) read from an overlapping cross-tool rules-file priority list, so the same on-disk
-  file can't be attributed to — or deleted as — more than one agent's target. And **path collisions
-  with unrelated third-party tools**: at least one confirmed case (Devin — a same-named,
-  unaffiliated PyPI `devin-cli` package writes to the identical config path) means the adapter
-  trait likely needs a content-sniff/ownership check, not just a path match, at least for some
-  agents.
-- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — waits
-  on the workspace scaffold and the model layer (`Target`, `AppState`) existing; will graduate into
-  one ticket per screen/modal once those exist.
+  file can't be attributed to — or deleted as — more than one agent's target.
+- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — the
+  workspace scaffold now exists; still waits on the model layer (`Target`, `AppState`) being built
+  out in `aikill-core` (currently an empty lib). Will graduate into one ticket per screen/modal once
+  that exists.
 - **CI/release pipeline build-out** (the actual `.github/workflows/*.yml`, mirroring spectatui) —
-  waits on the workspace scaffold (needs real crates/packages to build) and the npm-packaging
-  ticket (needs the package names/shim design it produces).
+  the workspace scaffold (real crates to build) now exists; still waits on the npm-packaging ticket
+  (needs the package names/shim design it produces).
 - **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors

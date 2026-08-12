@@ -1,5 +1,5 @@
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
 
 ## Question
@@ -26,4 +26,53 @@ surfaces. This ticket's resolution is what unblocks the (currently fog) scanner-
 work.
 
 ## Answer
+
+Terminology (`OrphanStatus`, `Confidence`, "self-orphaning") is now codified in
+[`CONTEXT.md`](../../../CONTEXT.md); the additive-to-`Risk` rule is recorded as
+[ADR-0001](../../../docs/adr/0001-orphan-status-is-confidence-tiered-and-additive-to-risk.md).
+This ticket settles the design; the field itself isn't implemented yet.
+
+**1–2. `Target` model change and definition of "gone".** Add `orphaned: OrphanStatus` to `Target`
+(mechanical port-back to `design/README.md`'s struct, same class of edit as the pending `AgentId`
+update). "Gone" means the recorded path no longer exists on disk — not specifically "was a git
+repo"; none of the 20 agents' own state distinguishes that, so checking it isn't possible with the
+data actually available.
+
+**3. Relationship to `Risk`.** Additive only (ADR-0001). `Risk` is decided solely by the adapter;
+orphan status never changes `Safe`/`Review`/`Keep`, it only adds sort priority and `[O]`
+bulk-action eligibility.
+
+**4. `OrphanStatus` shape.** Four states, not a bool:
+- `NotApplicable` — structurally can't be orphaned: self-orphaning project-local files (Aider's
+  `.aider*` family, `.continue/`, `.clinerules`, `.codex/`, project-local rules files generally),
+  or purely global/non-project-scoped items (Copilot's hash-keyed project-context cache, Amp's
+  global skills/plugins dirs, Zed's `threads.db` as a whole).
+- `Unknown` — project-scoped in principle, no detection mechanism found yet. A research gap
+  expected to close, not permanent: Devin (session format undocumented), Factory Droid
+  (`<project-id>` scheme undocumented), Zed's Agent threads (no workspace column exists),
+  Trae's `ModularData` (explicitly no partitioning evidence — do not attempt), Kilo Code's
+  current era (field unconfirmed, not confirmed absent).
+- `NotOrphaned` — checked, the project still exists.
+- `Orphaned(Confidence)` — checked, the project's recorded path is gone.
+  - `Confirmed`: Gemini, Amp, Claude Code, Codex, Continue, Copilot, Cline, Goose, Cursor,
+    Windsurf, Qwen (per-transcript `cwd`, no cheap registry but still directly recorded),
+    opencode (root-commit-SHA check, same certainty tier via a different mechanism), Kilo Code
+    *legacy era only*.
+  - `Inferred`: RovoDev (undocumented `workspace` field), Junie (name-keyed, collision-prone),
+    Trae's standard VS-Code-fork layer (not `ModularData`).
+
+**Cursor/Windsurf pointer-vs-content split.** Only the `workspaceStorage/<hash>/` pointer directory
+is orphan-eligible (`Safe` once confirmed orphaned). The shared global chat DB it points into is a
+separate, single, non-orphanable `Target` (`NotApplicable`, `Review`, shown once — not per
+project). There is no per-project "reclaim just this project's chat rows" operation; don't model
+one.
+
+**Devin/`devin-cli` path collision.** Handled at the adapter level, not as a universal rule: the
+adapter trait (scanner-implementation ticket's job, not this one) should allow an optional
+"verify ownership" hook beyond path-matching. Only Devin's adapter needs it for v1 — no other
+agent's research surfaced a same-path collision.
+
+**Shared rules-file dedup.** Out of this ticket's scope — it's an attribution problem (which
+adapter owns a file multiple tools read), not an orphan-detection problem. Left exactly where it
+already sat in the map's "Not yet specified," for the scanner-implementation ticket.
 

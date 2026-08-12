@@ -1,0 +1,13 @@
+[package]
+name = 'aikill-core'
+version = '0.1.0'
+edition = '2021'
+description = 'Core library for aikill — agent-adapter scanning, orphan detection, and the Target model'
+license = 'MIT'
+readme = 'README.md'
+keywords = ['ai', 'agent', 'cleanup', 'disk-usage']
+categories = ['development-tools']
+authors = ['Tine Kondo <kondotine@gmail.com>']
+rust-version = '1.75'
+
+[dependencies]

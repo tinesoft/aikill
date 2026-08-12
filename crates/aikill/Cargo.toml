@@ -1,0 +1,15 @@
+[package]
+name = 'aikill'
+version = '0.1.0'
+edition = '2021'
+description = 'Scan, size, triage, and safely delete leftover state from AI coding agents'
+license = 'MIT'
+readme = 'README.md'
+keywords = ['ai', 'agent', 'cleanup', 'tui', 'ratatui']
+categories = ['command-line-utilities', 'development-tools']
+authors = ['Tine Kondo <kondotine@gmail.com>']
+rust-version = '1.75'
+
+[dependencies]
+aikill-core = { path = '../aikill-core', version = '0.1.0' }
+clap = { version = '4', features = ['derive'] }

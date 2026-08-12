@@ -17,5 +17,17 @@ tmp/
 # Logs
 *.log
 
-# Dependencies (uncomment as needed)
+# Dependencies
 node_modules/
+
+# Build output
+dist/
+target/
+
+# Nx
+.nx/installation
+.nx/cache
+.nx/workspace-data
+.nx/self-healing
+.nx/migrate-runs
+.nx/polygraph
