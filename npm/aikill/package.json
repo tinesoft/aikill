@@ -1,0 +1,22 @@
+{
+  "name": "aikill",
+  "version": "0.0.0",
+  "description": "Scan, size, triage, and safely delete leftover state from AI coding agents",
+  "license": "MIT",
+  "bin": {
+    "aikill": "bin/aikill.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "aikill-darwin-arm64": "0.0.0",
+    "aikill-darwin-x64": "0.0.0",
+    "aikill-linux-x64-gnu": "0.0.0",
+    "aikill-linux-arm64-gnu": "0.0.0",
+    "aikill-win32-x64-msvc": "0.0.0"
+  }
+}
