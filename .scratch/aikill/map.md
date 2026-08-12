@@ -230,6 +230,19 @@ spec-kit's list) are now resolved.
   runs parallel to crates.io publish; auth via `NPM_TOKEN` (npm Automation token). Graduated the
   CI/release fog into [CI/release pipeline build-out](issues/27-ci-release-pipeline.md) and spun off
   [Provision npm publishing access](issues/28-provision-npm-token.md) for the token itself.
+- [CI/release pipeline build-out](issues/27-ci-release-pipeline.md) — `.github/workflows/ci.yml`
+  (straight port) and `release.yml` (ported + the new parallel `npm-publish` job, per npm packaging
+  & publish's design) written, plus `tools/scripts/check-release.sh`, `build-artifacts.sh` (ported)
+  and the new `npm-publish.mjs` + `npm/aikill/` shim package. One flagged deviation from that
+  ticket's stated mechanism: the npm-publish job gets the release version from
+  `needs.version.outputs.tag` (already plumbed to the build/upload jobs) rather than re-invoking
+  Nx's `releaseVersion()` API, which wouldn't reliably resolve post-tag in a separate job/checkout —
+  same intent, more robust mechanism. Also closed a real gap the map hadn't covered: generated
+  `crates/aikill/wix/main.wxs` + `License.rtf` for real via `cargo wix init` (fresh `UpgradeCode`
+  GUID, real metadata) rather than hand-writing WiX XML, since the MSI build step needed them to
+  exist. Verified `build-artifacts.sh` and the npm-publish extraction logic locally end-to-end;
+  did not verify an actual CI run, publish, or MSI compile (no tokens / no Windows+WiX locally).
+  Nothing committed — left for the user to review.
 
 ## Not yet specified
 
