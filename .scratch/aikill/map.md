@@ -202,6 +202,14 @@ spec-kit's list) are now resolved.
   undeletable). One `--json` schema for both plan and executed runs, reusing `Target`'s `Serialize`
   derive. Exit codes 0/1/2/3 (success/usage/scan-error/partial-delete-failure). No `--trash` flag
   (mock was illustrative). Unblocks [Trash/restore mechanics](issues/12-trash-restore-mechanics.md).
+- [Config schema](issues/11-config-schema.md) — `~/.aikill/config.toml`, plain hand-editable TOML,
+  written with defaults+comments on first run. `[ui]` theme/accent persist on every `t`/`T` toggle
+  (nothing else from `State Management` does). `keep_list`: gitignore-style globs relative to
+  `$HOME`, hand-edit-only (`[k]` shells to `$EDITOR`), forces `Risk::Keep` as a post-adapter
+  override, empty by default. New `project_scan_roots` (`{ path, depth }` list) reconciles the
+  mock's `roots ~/ · ~/code` line with a distinct, unrelated concept from the CLI ticket's
+  `--root` — walks user code dirs for project-local per-repo targets, config-only in v1, no CLI
+  override. Added `Project Scan Root` to `CONTEXT.md`.
 
 ## Not yet specified
 

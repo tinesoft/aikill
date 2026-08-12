@@ -34,3 +34,12 @@ project-local config or rules file, e.g. Aider's `.aider*` family, `.continue/`,
 Such targets need no dedicated orphan check: if the project is gone, the scanner's filesystem walk
 can never find them in the first place, so their absence already implies "orphaned" without aikill
 computing anything. This is why self-orphaning targets carry `OrphanStatus::NotApplicable`.
+
+**Project Scan Root**:
+A user-configured `{ path, depth }` pair, persisted in `~/.aikill/config.toml`'s
+`project_scan_roots` list, that the scanner walks — beyond each adapter's fixed global paths — to
+discover self-orphaning, project-local targets wherever the user keeps repos. Distinct from the
+CLI's `--root` flag, which only overrides the fixed `$HOME`-equivalent base that adapters'
+hardcoded global paths hang off and carries no depth concept; the two don't interact.
+_Avoid_: scan root, `--root` (ambiguous with the CLI flag — say "Project Scan Root" for this
+concept).
