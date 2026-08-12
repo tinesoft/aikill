@@ -219,6 +219,18 @@ spec-kit's list) are now resolved.
   `index.json` writes are temp-file+atomic-rename; missing = empty trash, corrupt = backed up to
   `.bak` and treated as empty. Restore conflicts (original path re-occupied) are refused per-item,
   not fatal to a batch restore. Added `TrashItem` and `Retention Sweep` to `CONTEXT.md`.
+- [npm packaging & publish](issues/13-npm-packaging-publish.md) — 5 flat unscoped platform packages
+  (`aikill-darwin-arm64`/`-x64`, `aikill-linux-x64-gnu`/`-arm64-gnu`, `aikill-win32-x64-msvc`) shipped
+  as `optionalDependencies` of the thin main `aikill` package, `os`/`cpu`-gated so npm skips the
+  wrong ones with no `postinstall`. Shim `require.resolve()`s the one installed platform package and
+  `spawn()`s its binary; unsupported platform fails fast pointing at `cargo install aikill` — no
+  auto-fallback in v1. Platform packages are deliberately *not* Nx projects (confirmed Nx's fixed
+  release groups can mix Rust+npm, but there's no benefit here) — the npm-publish CI job calls Nx's
+  programmatic `releaseVersion()` API to get the version and templates them directly. Publish job
+  runs parallel to crates.io publish; auth via `NPM_TOKEN` (npm Automation token). Graduated the
+  CI/release fog into [CI/release pipeline build-out](issues/27-ci-release-pipeline.md) and spun off
+  [Provision npm publishing access](issues/28-provision-npm-token.md) for the token itself.
+
 ## Not yet specified
 
 - **Scanner implementation** (parallel walk + adapter trait design) — path/orphan signals and the
@@ -238,9 +250,6 @@ spec-kit's list) are now resolved.
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
-- **CI/release pipeline build-out** (the actual `.github/workflows/*.yml`, mirroring spectatui) —
-  the workspace scaffold (real crates to build) now exists; still waits on the npm-packaging ticket
-  (needs the package names/shim design it produces).
 - **Chip colors + layout headroom for 20 agents** — `design/README.md`'s agent-chip color table
   only defines fg/bg pairs for the original 8, and the Triage view is a fixed 2-row × 4-card grid
   sized for 8. Both need a design pass (a `/prototype` ticket against `Aikill.dc.html`, not just an
