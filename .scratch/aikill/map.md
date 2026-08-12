@@ -242,7 +242,11 @@ spec-kit's list) are now resolved.
   GUID, real metadata) rather than hand-writing WiX XML, since the MSI build step needed them to
   exist. Verified `build-artifacts.sh` and the npm-publish extraction logic locally end-to-end;
   did not verify an actual CI run, publish, or MSI compile (no tokens / no Windows+WiX locally).
-  Nothing committed — left for the user to review.
+  A Standards+Spec review before commit caught a missing `install.sh` (the map's Notes require it
+  alongside crates.io/GitHub Releases/npm — added, adapted from spectatui), a real archive-matching
+  bug in `npm-publish.mjs` on the Windows target, and an `os`/`cpu` allowlist on the main npm
+  package that contradicted its own graceful-fallback design — all fixed; see the ticket for the
+  full review writeup. Nothing committed — left for the user to review.
 
 ## Not yet specified
 

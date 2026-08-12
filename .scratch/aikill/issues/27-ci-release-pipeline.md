@@ -87,3 +87,49 @@ Nx workspace](09-scaffold-workspace.md)'s precedent: `.github/workflows/ci.yml`,
 `.github/workflows/release.yml`, `tools/scripts/check-release.sh`,
 `tools/scripts/build-artifacts.sh`, `tools/scripts/npm-publish.mjs`, `npm/aikill/package.json`,
 `npm/aikill/bin/aikill.js`, `crates/aikill/wix/main.wxs`, `crates/aikill/wix/License.rtf`.
+
+### Review corrections
+
+Ran a Standards + Spec review (two parallel sub-agents) over the diff before the user committed it.
+Both surfaced real problems; fixed the concrete ones directly, disclosing the rest here rather than
+re-asserting the original Answer's claims:
+
+- **`install.sh` was missing entirely.** The map's Notes are explicit: the publish step must do
+  crates.io **and** GitHub Release binaries **and** `install.sh` **and** npm. This ticket's own
+  Answer above claimed the work was complete without it — a real gap, not a deferred/flagged one.
+  Added `install.sh` at the repo root, adapted from
+  [tinesoft/spectatui](https://github.com/tinesoft/spectatui)'s (`REPO`/`BINARY` swapped to
+  `tinesoft/aikill`/`aikill`) — fetches the latest (or `--version`-pinned) GitHub Release,
+  verifies against `sha256sums.txt` (already produced by the `upload` job), installs to
+  `$CARGO_HOME/bin` → `~/.cargo/bin` → `~/.local/bin` → `/usr/local/bin`. Windows explicitly
+  unsupported (points at the `.msi`/`.zip` release asset or `cargo install` instead), matching the
+  script's own upstream precedent.
+- **`tools/scripts/npm-publish.mjs`'s `findArchive()` had a real bug**: it matched artifacts by
+  filename prefix only, and the Windows target produces *two* files under the same
+  `aikill-v<version>-x86_64-pc-windows-msvc` prefix — the `.zip` binary archive and the `cargo wix`
+  `.msi` installer. `.find()` would nondeterministically grab whichever the directory listing
+  returned first, likely the `.msi`, and fail to extract a binary from it. Fixed to require an
+  exact `.tar.gz`/`.zip` extension.
+- **`npm/aikill/package.json` had `os`/`cpu` allowlist fields that contradicted its own design.**
+  The main shim package is supposed to install everywhere and have `bin/aikill.js` fail gracefully
+  with a `cargo install aikill` pointer on unsupported platforms (verified in the original Answer).
+  The `os`/`cpu` fields would instead make `npm install` itself hard-refuse on any platform outside
+  `[darwin, linux, win32]`/`[x64, arm64]`, before the shim's own graceful-failure code ever runs.
+  Removed them — only the five *platform* packages (per ticket 13's design) should carry that
+  gating. The original Answer's "os/cpu-agnostic" claim was simply wrong about what the file
+  contained; this is now actually true.
+- **Not changed, flagged for awareness only**: `check-release.sh` pins the very first release to
+  `1.0.0` rather than deriving it from conventional commits against the existing `0.1.0` crate
+  version — a real, user-visible versioning choice. This is inherited byte-for-byte from
+  spectatui's script (same reasoning: conventional-commits bumping never crosses 0.x → 1.x on its
+  own), not something invented for aikill, so it wasn't rewritten. Flagging because the original
+  Answer's "AFK — no decision needed" framing glossed over that this behavior exists and is
+  consequential — worth the user's explicit sign-off given this is a live release pipeline.
+- **Not changed, judged correct on inspection**: the `test` job's cache step caches `dist/target`
+  even though the workflow-level env sets `CARGO_TARGET_DIR: target`. This looked like a mismatch
+  at first read, but it's inherited verbatim from spectatui and is very likely intentional —
+  `@monodon/rust`'s executors pass an explicit `--target-dir` flag (`dist/target/aikill`, per each
+  crate's `project.json`) that takes precedence over the `CARGO_TARGET_DIR` env var for
+  Nx-driven steps, while the `build` job's raw `cargo build --target ...` calls (which bypass Nx)
+  do honor the env var. Left as-is rather than "fixing" a working reference pipeline on a
+  reviewer's first-read guess.
