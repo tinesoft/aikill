@@ -236,7 +236,9 @@ spec-kit's list) are now resolved.
 - [CI/release pipeline build-out](issues/27-ci-release-pipeline.md) — `.github/workflows/ci.yml`
   (straight port) and `release.yml` (ported + the new parallel `npm-publish` job, per npm packaging
   & publish's design) written, plus `tools/scripts/check-release.sh`, `build-artifacts.sh` (ported)
-  and the new `npm-publish.mjs` + `npm/aikill/` shim package. One flagged deviation from that
+  and the new `npm-publish.mjs` + `packages/aikill/` shim package (renamed from `npm/aikill/`
+  post-hoc — see [CI/release pipeline build-out](issues/27-ci-release-pipeline.md)'s amendment).
+  One flagged deviation from that
   ticket's stated mechanism: the npm-publish job gets the release version from
   `needs.version.outputs.tag` (already plumbed to the build/upload jobs) rather than re-invoking
   Nx's `releaseVersion()` API, which wouldn't reliably resolve post-tag in a separate job/checkout —

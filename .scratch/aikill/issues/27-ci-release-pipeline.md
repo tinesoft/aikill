@@ -134,6 +134,16 @@ re-asserting the original Answer's claims:
   do honor the env var. Left as-is rather than "fixing" a working reference pipeline on a
   reviewer's first-read guess.
 
+### Amendment: `npm/aikill` renamed to `packages/aikill`
+
+The main shim package's directory moved from `npm/aikill/` to `packages/aikill/`. Purely mechanical —
+nothing in the build tooling referenced the old path via a glob (`pnpm-workspace.yaml` has no
+`npm/*` entry, `nx.json`'s `release.projects` is `["crates/*"]` only), so the only code reference to
+update was the literal path string in `tools/scripts/npm-publish.mjs`'s `publishMainPackage()`
+(`cpSync('npm/aikill', ...)` → `cpSync('packages/aikill', ...)`). No naming or design decision
+changed; historical mentions of `npm/aikill/...` elsewhere in this ticket's Answer above describe
+where the files lived at the time and are left as written.
+
 ### Amendment: platform package names updated to `@aikill/*`
 
 [npm packaging & publish](13-npm-packaging-publish.md) reversed its platform-package naming decision
