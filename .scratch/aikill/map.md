@@ -260,22 +260,20 @@ spec-kit's list) are now resolved.
   reasoning, amended there (Amendment 2). All provisioning this map's Destination depends on for a
   real publish now exists.
 
-All currently-ticketed decisions are now resolved — the frontier is empty. Substantial fog remains
-before the Destination is reached (see Not yet specified below): scanner implementation, ratatui
-screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't graduated into
-tickets yet.
+The "Scanner implementation" fog graduated into four tickets after a grilling session settled the
+`AgentAdapter` trait shape (channel-based streaming, adapter-internal ownership checks, dedup in
+`model`) and the crate/threading choices: [Scanner: AgentAdapter trait + 3 reference
+adapters](issues/29-scanner-adapter-trait.md) is the frontier (unblocked, unclaimed); the three
+per-storage-family adapter batches — [remaining filesystem-walk
+agents](issues/30-scanner-adapters-filesystem-batch.md), [remaining VS-Code-fork SQLite
+agents](issues/31-scanner-adapters-vscode-sqlite-batch.md), [remaining agent-owned SQLite
+agents](issues/32-scanner-adapters-agent-sqlite-batch.md) — are each blocked on it. `AgentAdapter`
+is now in `CONTEXT.md`. Substantial fog remains beyond these four (see Not yet specified below):
+ratatui screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't graduated
+into tickets yet.
 
 ## Not yet specified
 
-- **Scanner implementation** (parallel walk + adapter trait design) — path/orphan signals and the
-  `OrphanStatus` model are now settled (see orphan-detection logic consolidation, above); what's
-  still fog is the adapter trait shape itself: how an adapter reports `Target`s (filesystem walk
-  vs. SQLite query — several agents need `state.vscdb`/`opencode.db`/`kilo.db`/`threads.db`/
-  `sessions.db`/`session-store.db` reads, not just file/mtime inspection), where the optional
-  "verify ownership" hook (needed for Devin's `devin-cli` path collision) plugs into that trait,
-  and **shared rules-file dedup**: multiple agents (Zed, Cursor, Windsurf, Cline, Continue,
-  Copilot, …) read from an overlapping cross-tool rules-file priority list, so the same on-disk
-  file can't be attributed to — or deleted as — more than one agent's target.
 - **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — the
   workspace scaffold now exists; still waits on the model layer (`Target`, `AppState`) being built
   out in `aikill-core` (currently an empty lib). Will graduate into one ticket per screen/modal once

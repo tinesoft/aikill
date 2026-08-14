@@ -60,3 +60,14 @@ aikill invocation, TUI or headless, before any scan, plan, or restore listing is
 `TrashItem`s more than 7 days past their `trashed_at`, reporting what it purged (or what it failed
 to purge) as a one-line notice rather than staying silent or erroring the whole run.
 _Avoid_: garbage collection, cleanup (too generic — this is specifically the trash-expiry check).
+
+**AgentAdapter**:
+The trait each per-agent module implements to discover its `Target`s. Reports them by pushing onto
+an `mpsc::Sender<Target>` as it walks the filesystem or queries its store, rather than returning a
+batch `Vec<Target>` — this is what lets the scan stream results to the UI as they're found instead
+of waiting for the full scan. One adapter runs per agent, in its own thread. Any agent-specific
+quirk (e.g. Devin's content-sniffing check to distinguish its own config from an unrelated
+third-party tool's file at the same path) lives inside that agent's adapter, not as a trait method
+— the trait itself stays uniform across all 20 agents.
+_Avoid_: scanner, plugin (this repo says "adapter" throughout — matches `design/README.md` and the
+per-agent path-detection tickets).
