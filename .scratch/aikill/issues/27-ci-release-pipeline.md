@@ -133,3 +133,14 @@ re-asserting the original Answer's claims:
   Nx-driven steps, while the `build` job's raw `cargo build --target ...` calls (which bypass Nx)
   do honor the env var. Left as-is rather than "fixing" a working reference pipeline on a
   reviewer's first-read guess.
+
+### Amendment: platform package names updated to `@aikill/*`
+
+[npm packaging & publish](13-npm-packaging-publish.md) reversed its platform-package naming decision
+(flat unscoped → `@aikill/*` scoped; main package `aikill` unchanged — see that ticket's Amendment
+for the full reasoning). Updated `tools/scripts/npm-publish.mjs` (the `PLATFORMS` list's `name`
+fields, plus `publishConfig: { access: 'public' }` on each templated platform `package.json`, since
+scoped packages default to private) and `npm/aikill/package.json`'s `optionalDependencies` keys +
+`npm/aikill/bin/aikill.js`'s `PLATFORM_PACKAGES` map to match. No other logic changed. Still
+unverified end-to-end (no `NPM_TOKEN` yet — see [Provision npm publishing
+access](28-provision-npm-token.md)).

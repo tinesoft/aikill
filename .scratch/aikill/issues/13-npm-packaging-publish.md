@@ -73,3 +73,53 @@ generating the token, adding the GitHub secret) is
 This fully resolves the ticket. Graduates the "CI/release pipeline build-out" fog into
 [CI/release pipeline build-out](27-ci-release-pipeline.md).
 
+## Amendment: platform packages moved to the `@aikill` scope
+
+Reopened after [CI/release pipeline build-out](27-ci-release-pipeline.md) and
+[Provision npm publishing access](28-provision-npm-token.md) were already underway. Reverses the
+above **Package names** decision's rejection of scoping.
+
+**New naming** — main package stays unscoped `aikill` (`npx aikill` is unchanged, per the map's
+Destination). The 5 platform packages move under `@aikill/*`, dropping the now-redundant `aikill-`
+prefix (matches ecosystem convention, e.g. esbuild's `@esbuild/darwin-arm64`):
+`@aikill/darwin-arm64`, `@aikill/darwin-x64`, `@aikill/linux-x64-gnu`, `@aikill/linux-arm64-gnu`,
+`@aikill/win32-x64-msvc`.
+
+**Why the reversal** — the original rejection assumed scoping required claiming and administering an
+npm Organization for no benefit. Re-researched against current npm docs: that assumption was wrong.
+An npm **Organization is not required** — an individual npm user account automatically owns the scope
+matching its username, and publishing unlimited **public** packages under either a personal or org
+scope is free (paid tiers only gate *private* packages). Claiming the npm username `aikill` — already
+the plan in [Provision npm publishing access](28-provision-npm-token.md) — reserves the `@aikill`
+scope in the same step, at no extra administrative cost. With the cost objection gone, namespace
+ownership (claiming `@aikill` now for any future related packages) was reason enough to prefer it.
+
+**Mechanical consequence** — npm defaults new scoped packages to private (`access: restricted`) on
+first publish. Each platform package's templated `package.json` now sets
+`"publishConfig": {"access": "public"}` (baked in once, not a per-publish CLI flag) so
+`npm install aikill` can actually resolve them.
+
+**Downstream updates made** — `tools/scripts/npm-publish.mjs` (platform names + `publishConfig`),
+`npm/aikill/package.json`'s `optionalDependencies` keys, `npm/aikill/bin/aikill.js`'s
+`PLATFORM_PACKAGES` map, and `.scratch/aikill/scripts/provision-npm-token.sh`'s Stage 1/2 (scope is
+claimed alongside the username, package-freshness check no longer probes the scoped names since
+`npm view` can't check scope availability before the scope exists). See
+[CI/release pipeline build-out](27-ci-release-pipeline.md) and
+[Provision npm publishing access](28-provision-npm-token.md) for their own amendment notes.
+
+## Amendment 2: an npm Organization was needed after all, in practice
+
+Surfaced while resolving [Provision npm publishing access](28-provision-npm-token.md): the "no
+Organization required" reasoning above assumed the npm account doing the provisioning would be
+signed up/logged in under the exact username `aikill`. In practice the human running the wizard
+already had an existing npm account, `tinesoft`, and used that instead — which does **not**
+auto-own the `@aikill` scope (scopes only auto-attach to a username that exactly matches). The
+`@aikill` scope was claimed by creating an npm **Organization** named `aikill` (free tier, public
+packages only) with `tinesoft` as owner.
+
+Net effect: the packaging design above (scoped platform packages, unscoped main package) is
+unchanged, and this still cost nothing (org-owned public packages are free same as personal-scope
+ones) — but "no Organization needed" was only true for the specific case of claiming a fresh
+`aikill`-named account, not the general case. Anyone with an existing npm identity doing this again
+should expect to create the `aikill` org.
+

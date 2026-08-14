@@ -219,10 +219,13 @@ spec-kit's list) are now resolved.
   `index.json` writes are temp-file+atomic-rename; missing = empty trash, corrupt = backed up to
   `.bak` and treated as empty. Restore conflicts (original path re-occupied) are refused per-item,
   not fatal to a batch restore. Added `TrashItem` and `Retention Sweep` to `CONTEXT.md`.
-- [npm packaging & publish](issues/13-npm-packaging-publish.md) — 5 flat unscoped platform packages
-  (`aikill-darwin-arm64`/`-x64`, `aikill-linux-x64-gnu`/`-arm64-gnu`, `aikill-win32-x64-msvc`) shipped
-  as `optionalDependencies` of the thin main `aikill` package, `os`/`cpu`-gated so npm skips the
-  wrong ones with no `postinstall`. Shim `require.resolve()`s the one installed platform package and
+- [npm packaging & publish](issues/13-npm-packaging-publish.md) — 5 platform packages shipped as
+  `optionalDependencies` of the thin main `aikill` package (unscoped, so `npx aikill` is unchanged),
+  `os`/`cpu`-gated so npm skips the wrong ones with no `postinstall`. **Amended**: platform packages
+  moved to the `@aikill` scope (`@aikill/darwin-arm64`/`-x64`, `@aikill/linux-x64-gnu`/`-arm64-gnu`,
+  `@aikill/win32-x64-msvc`) — no npm Org needed, claiming npm username `aikill` reserves the scope
+  for free; each now sets `publishConfig.access: public` since scoped packages default private. Shim
+  `require.resolve()`s the one installed platform package and
   `spawn()`s its binary; unsupported platform fails fast pointing at `cargo install aikill` — no
   auto-fallback in v1. Platform packages are deliberately *not* Nx projects (confirmed Nx's fixed
   release groups can mix Rust+npm, but there's no benefit here) — the npm-publish CI job calls Nx's
@@ -247,6 +250,18 @@ spec-kit's list) are now resolved.
   bug in `npm-publish.mjs` on the Windows target, and an `os`/`cpu` allowlist on the main npm
   package that contradicted its own graceful-fallback design — all fixed; see the ticket for the
   full review writeup. Nothing committed — left for the user to review.
+- [Provision npm publishing access](issues/28-provision-npm-token.md) — `NPM_TOKEN` GitHub Actions
+  secret is live. Owning npm account is `tinesoft` (an existing identity, not a fresh `aikill`
+  signup), so the `@aikill` scope needed an npm **Organization** named `aikill` created explicitly
+  (free, public packages) rather than auto-attaching to a matching username — a real deviation from
+  [npm packaging & publish](issues/13-npm-packaging-publish.md)'s "no Organization required"
+  reasoning, amended there (Amendment 2). All provisioning this map's Destination depends on for a
+  real publish now exists.
+
+All currently-ticketed decisions are now resolved — the frontier is empty. Substantial fog remains
+before the Destination is reached (see Not yet specified below): scanner implementation, ratatui
+screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't graduated into
+tickets yet.
 
 ## Not yet specified
 
