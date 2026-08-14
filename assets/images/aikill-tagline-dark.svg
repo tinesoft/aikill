@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 648 148" width="648" height="148" fill="none" font-family="&#39;JetBrains Mono&#39;, ui-monospace, &#39;SFMono-Regular&#39;, Menlo, monospace">
+<rect width="148" height="148" rx="34" fill="#16161b"></rect><rect x=".5" y=".5" width="147" height="147" rx="33.5" fill="none" stroke="#2c2c35"></rect><g transform="translate(74 74) scale(0.48047) translate(-128 -128)">
+<g stroke="#93a4ff" stroke-width="7" stroke-linecap="round">
+  <circle cx="128" cy="128" r="86"></circle>
+  <path d="M128 22v34M128 200v34M22 128h34M200 128h34"></path>
+</g>
+<g stroke="#93a4ff" stroke-width="6.88" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M128 90.14v10.32"></path>
+  <circle cx="128" cy="84.98" r="4.3" fill="#93a4ff" stroke="none"></circle>
+  <rect x="95.32" y="107.34" width="65.36" height="53.32" rx="12.04"></rect>
+</g>
+<g fill="#e59180"><circle cx="113.38" cy="128.84" r="5.59"></circle><circle cx="142.62" cy="128.84" r="5.59"></circle></g>
+<path d="M115.1 147.76h25.8" stroke="#93a4ff" stroke-width="6.02" stroke-linecap="round"></path>
+<g stroke="#93a4ff" stroke-width="4" stroke-linecap="round" opacity=".5">
+  <path d="M128 60v14M128 182v14M60 128h14M182 128h14"></path>
+</g></g><text x="182" y="48" font-size="58" font-weight="700" letter-spacing="-1.16"><tspan fill="#93a4ff">ai</tspan><tspan fill="#d7d7dc">kill</tspan></text>
+<text x="182" font-size="18" fill="#8b8b95"><tspan x="182" y="93">A TUI dashboard for hunting down and</tspan><tspan x="182" y="117">killing the disk space your AI coding</tspan><tspan x="182" y="141">agents leave behind.</tspan></text>
+</svg>
