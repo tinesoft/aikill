@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Publishes aikill's npm packages: one per-platform package per release
 // build-matrix target, built from the binary archives already uploaded as
-// CI artifacts, plus the main `aikill` shim package (npm/aikill), all at the
+// CI artifacts, plus the main `aikill` shim package (packages/aikill), all at the
 // release version. Run from the workspace root with RELEASE_TAG and
 // (optionally) ARTIFACTS_DIR set — see the npm-publish job in
 // .github/workflows/release.yml.
@@ -130,7 +130,7 @@ function publishPlatformPackage(platform) {
 
 function publishMainPackage() {
     const work = mkdtempSync(path.join(tmpdir(), 'aikill-main-'));
-    cpSync('npm/aikill', work, { recursive: true });
+    cpSync('packages/aikill', work, { recursive: true });
 
     const pkgJsonPath = path.join(work, 'package.json');
     const pkgJson = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
