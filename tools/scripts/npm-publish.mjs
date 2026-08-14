@@ -31,31 +31,31 @@ if (!VERSION) {
 
 const PLATFORMS = [
     {
-        name: 'aikill-darwin-arm64',
+        name: '@aikill/darwin-arm64',
         os: 'darwin',
         cpu: 'arm64',
         target: 'aarch64-apple-darwin',
     },
     {
-        name: 'aikill-darwin-x64',
+        name: '@aikill/darwin-x64',
         os: 'darwin',
         cpu: 'x64',
         target: 'x86_64-apple-darwin',
     },
     {
-        name: 'aikill-linux-x64-gnu',
+        name: '@aikill/linux-x64-gnu',
         os: 'linux',
         cpu: 'x64',
         target: 'x86_64-unknown-linux-gnu',
     },
     {
-        name: 'aikill-linux-arm64-gnu',
+        name: '@aikill/linux-arm64-gnu',
         os: 'linux',
         cpu: 'arm64',
         target: 'aarch64-unknown-linux-gnu',
     },
     {
-        name: 'aikill-win32-x64-msvc',
+        name: '@aikill/win32-x64-msvc',
         os: 'win32',
         cpu: 'x64',
         target: 'x86_64-pc-windows-msvc',
@@ -115,6 +115,9 @@ function publishPlatformPackage(platform) {
                 os: [platform.os],
                 cpu: [platform.cpu],
                 files: ['bin'],
+                // Scoped packages default to private on npm; this must be
+                // public so `npm install aikill` can resolve it.
+                publishConfig: { access: 'public' },
             },
             null,
             2,

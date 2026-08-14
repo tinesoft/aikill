@@ -4,11 +4,11 @@
 const { spawnSync } = require('node:child_process');
 
 const PLATFORM_PACKAGES = {
-    'darwin-arm64': 'aikill-darwin-arm64',
-    'darwin-x64': 'aikill-darwin-x64',
-    'linux-x64': 'aikill-linux-x64-gnu',
-    'linux-arm64': 'aikill-linux-arm64-gnu',
-    'win32-x64': 'aikill-win32-x64-msvc',
+    'darwin-arm64': '@aikill/darwin-arm64',
+    'darwin-x64': '@aikill/darwin-x64',
+    'linux-x64': '@aikill/linux-x64-gnu',
+    'linux-arm64': '@aikill/linux-arm64-gnu',
+    'win32-x64': '@aikill/win32-x64-msvc',
 };
 
 const key = `${process.platform}-${process.arch}`;

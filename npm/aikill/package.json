@@ -13,10 +13,10 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "aikill-darwin-arm64": "0.0.0",
-    "aikill-darwin-x64": "0.0.0",
-    "aikill-linux-x64-gnu": "0.0.0",
-    "aikill-linux-arm64-gnu": "0.0.0",
-    "aikill-win32-x64-msvc": "0.0.0"
+    "@aikill/darwin-arm64": "0.0.0",
+    "@aikill/darwin-x64": "0.0.0",
+    "@aikill/linux-x64-gnu": "0.0.0",
+    "@aikill/linux-arm64-gnu": "0.0.0",
+    "@aikill/win32-x64-msvc": "0.0.0"
   }
 }
