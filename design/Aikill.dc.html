@@ -731,18 +731,29 @@ class Component extends DCLogic {
   toEl(){
     const rows=[]; const cw=this.cellW, ch=this.cellH;
     for(let y=0;y<ROWS;y++){
-      const spans=[]; let run=null;
-      for(let x=0;x<COLS;x++){
-        const c=this.buf[y][x]; const key=c.fg+'|'+(c.bg||'-')+'|'+(c.bold?1:0);
-        if(run&&run.key===key) run.text+=c.ch;
-        else { if(run)spans.push(run); run={key,text:c.ch,fg:c.fg,bg:c.bg,bold:c.bold}; }
+      const kids=[];
+      // background runs first (single rect per contiguous bg colour — no subpixel seams)
+      let bx=0;
+      while(bx<COLS){
+        const bg=this.buf[y][bx].bg;
+        let ex=bx; while(ex+1<COLS&&this.buf[y][ex+1].bg===bg) ex++;
+        if(bg) kids.push(React.createElement('div',{key:'b'+bx,style:{position:'absolute',left:(bx*cw)+'px',top:0,
+          width:((ex-bx+1)*cw+0.6)+'px',height:ch+'px',background:bg}}));
+        bx=ex+1;
       }
-      if(run)spans.push(run);
-      rows.push(React.createElement('div',{key:y,className:'term-row',style:{height:ch+'px',lineHeight:ch+'px'}},
-        spans.map((s,i)=>React.createElement('span',{key:i,style:{color:s.fg,background:s.bg||undefined,fontWeight:s.bold?700:400}},s.text))));
+      // one span per character, pinned to its exact cell origin
+      for(let x=0;x<COLS;x++){
+        const c=this.buf[y][x];
+        if(c.ch===' ') continue;
+        kids.push(React.createElement('span',{key:x,style:{position:'absolute',left:(x*cw)+'px',top:0,
+          width:cw+'px',height:ch+'px',lineHeight:ch+'px',textAlign:'center',color:c.fg,
+          fontWeight:c.bold?700:400}},c.ch));
+      }
+      rows.push(React.createElement('div',{key:y,className:'term-row',style:{position:'absolute',left:0,top:(y*ch)+'px',
+        width:(COLS*cw)+'px',height:ch+'px'}},kids));
     }
     return React.createElement('div',{style:{fontFamily:"'JetBrains Mono', ui-monospace, monospace",fontSize:this.fs+'px',lineHeight:ch+'px',
-      background:this.C('bg'),color:this.C('fg'),width:(COLS*cw)+'px',height:(ROWS*ch)+'px',whiteSpace:'pre',overflow:'hidden',
+      background:this.C('bg'),color:this.C('fg'),width:(COLS*cw)+'px',height:(ROWS*ch)+'px',whiteSpace:'pre',overflow:'hidden',position:'relative',
       borderRadius:'5px',boxShadow:'0 24px 80px rgba(0,0,0,0.5)',userSelect:'none'}},rows);
   }
   renderVals(){ return { screenEl: this.compose() }; }
