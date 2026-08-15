@@ -11,7 +11,9 @@ use time::OffsetDateTime;
 
 mod app;
 mod config;
+mod theme;
 mod trash;
+mod ui;
 
 /// Scan, size, triage, and safely delete leftover state from AI coding agents.
 #[derive(Parser)]
@@ -263,12 +265,17 @@ fn run_interactive(root: Option<PathBuf>) -> ExitCode {
 
 fn run_event_loop(state: &mut app::AppState) -> io::Result<()> {
     crossterm::terminal::enable_raw_mode()?;
-    crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
+    crossterm::execute!(
+        io::stdout(),
+        crossterm::terminal::EnterAlternateScreen,
+        crossterm::event::EnableMouseCapture
+    )?;
     let mut terminal =
         ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout()))?;
 
     let result = drive_event_loop(state, &mut terminal);
 
+    let _ = crossterm::execute!(io::stdout(), crossterm::event::DisableMouseCapture);
     let _ = crossterm::terminal::disable_raw_mode();
     let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
     result
@@ -278,33 +285,110 @@ fn drive_event_loop(
     state: &mut app::AppState,
     terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
 ) -> io::Result<()> {
+    let truecolor = theme::truecolor_supported();
+    let mut hit = ui::hittest::HitRegistry::default();
+
     while !state.should_quit {
         state.poll_scan();
 
+        let palette = theme::Palette::new(state.config.ui.theme, state.config.ui.accent);
         terminal.draw(|frame| {
-            let paragraph = ratatui::widgets::Paragraph::new(placeholder_status_line(state));
-            frame.render_widget(paragraph, frame.area());
+            ui::draw(frame, state, &palette, truecolor, &mut hit);
         })?;
 
         if crossterm::event::poll(Duration::from_millis(80))? {
-            if let crossterm::event::Event::Key(key) = crossterm::event::read()? {
-                if key.kind == crossterm::event::KeyEventKind::Press {
-                    state.handle_key(key.code)?;
+            match crossterm::event::read()? {
+                crossterm::event::Event::Key(key) => {
+                    if key.kind == crossterm::event::KeyEventKind::Press {
+                        state.handle_key(key.code)?;
+                    }
                 }
+                crossterm::event::Event::Mouse(mouse)
+                    if mouse.kind
+                        == crossterm::event::MouseEventKind::Down(
+                            crossterm::event::MouseButton::Left,
+                        ) =>
+                {
+                    match hit.hit(mouse.column, mouse.row) {
+                        Some(ui::hittest::HitAction::OpenKeepListEditor) => {
+                            open_keep_list_editor(state, terminal)?;
+                        }
+                        other => handle_click(state, other),
+                    }
+                }
+                _ => {}
             }
         }
     }
     Ok(())
 }
 
-fn placeholder_status_line(state: &app::AppState) -> String {
-    format!(
-        "aikill — {:?} view · {} targets · {} marked · scan {}%  (screens not implemented yet — press q to quit)",
-        state.view,
-        state.targets.len(),
-        state.marked.len(),
-        state.scan.pct
-    )
+/// Resolves one left-click against whatever the hit-test registry captured on the frame just
+/// drawn, translating it into the matching `AppState` call. New [`ui::hittest::HitAction`]
+/// variants (added by later view tickets) get their own arm here.
+/// [`ui::hittest::HitAction::OpenKeepListEditor`] is handled by the caller instead, since it
+/// needs the live `terminal` handle this function doesn't have.
+fn handle_click(state: &mut app::AppState, action: Option<ui::hittest::HitAction>) {
+    match action {
+        Some(ui::hittest::HitAction::SelectListIndex(index)) => state.select_list_index(index),
+        Some(ui::hittest::HitAction::MarkAllSafe) => state.mark_all_safe(),
+        Some(ui::hittest::HitAction::MarkAllKind(kind)) => state.mark_all_by_kind(kind),
+        Some(ui::hittest::HitAction::MarkAllOrphaned) => state.mark_all_orphaned(),
+        Some(ui::hittest::HitAction::ClearMarks) => state.clear_marks(),
+        Some(ui::hittest::HitAction::SelectAgentIndex(index)) => state.select_agent_index(index),
+        Some(ui::hittest::HitAction::SelectCardIndex(index)) => state.select_card_index(index),
+        Some(ui::hittest::HitAction::ToggleMarkSelected) => state.toggle_mark_selected(),
+        Some(ui::hittest::HitAction::OpenDeleteConfirm) => state.open_delete_confirm(),
+        Some(ui::hittest::HitAction::StatusBarNoop)
+        | Some(ui::hittest::HitAction::OpenKeepListEditor)
+        | None => {}
+    }
+}
+
+/// Path tree's "+ add pattern `[k]`" action: suspends the alternate screen, shells out to
+/// `$EDITOR` (falling back to a per-platform default, same convention as [`home_dir`]) on
+/// `config.toml`, then restores the terminal and reloads the config so a newly hand-edited
+/// keep-list pattern takes effect without a full rescan. `terminal.clear()` forces a full redraw
+/// afterward — whatever the editor left on the real screen would otherwise linger until the next
+/// state change.
+fn open_keep_list_editor(
+    state: &mut app::AppState,
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+) -> io::Result<()> {
+    crossterm::execute!(
+        io::stdout(),
+        crossterm::event::DisableMouseCapture,
+        crossterm::terminal::LeaveAlternateScreen
+    )?;
+    crossterm::terminal::disable_raw_mode()?;
+
+    let editor = std::env::var("EDITOR").unwrap_or_else(|_| default_editor().to_string());
+    let _ = std::process::Command::new(&editor)
+        .arg(state.config_path())
+        .status();
+
+    crossterm::terminal::enable_raw_mode()?;
+    crossterm::execute!(
+        io::stdout(),
+        crossterm::terminal::EnterAlternateScreen,
+        crossterm::event::EnableMouseCapture
+    )?;
+    terminal.clear()?;
+
+    if let Some(notice) = state.reload_config() {
+        eprintln!("{notice}");
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn default_editor() -> &'static str {
+    "notepad"
+}
+
+#[cfg(not(windows))]
+fn default_editor() -> &'static str {
+    "vi"
 }
 
 fn run_restore(args: RestoreArgs, root: Option<PathBuf>) -> ExitCode {
@@ -689,6 +773,31 @@ fn format_bytes(bytes: u64) -> String {
         format!("{bytes} B")
     } else {
         format!("{size:.1} {}", UNITS[unit])
+    }
+}
+
+/// Shortens `path` to `~` when it equals the real OS home dir, for header/status-bar display —
+/// `--root` can point `AppState`'s home elsewhere, in which case the full path is shown instead.
+fn display_home(path: &Path) -> String {
+    if home_dir() == path {
+        "~".to_string()
+    } else {
+        path.display().to_string()
+    }
+}
+
+/// `today` / `4d` / `3mo` / `1.4y`, per `design/README.md`'s Scanner row spec.
+fn format_age(last_used: SystemTime, now: SystemTime) -> String {
+    let secs = now.duration_since(last_used).unwrap_or_default().as_secs();
+    let days = secs / 86_400;
+    if days < 1 {
+        "today".to_string()
+    } else if days < 30 {
+        format!("{days}d")
+    } else if days < 365 {
+        format!("{}mo", days / 30)
+    } else {
+        format!("{:.1}y", days as f64 / 365.0)
     }
 }
 

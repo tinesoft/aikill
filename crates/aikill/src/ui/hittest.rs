@@ -1,0 +1,77 @@
+//! Mouse hit-test registry: `design/README.md`'s "every row, card, agent and stat is clickable"
+//! interaction, implemented the way the HTML prototype does it (a `reg(x, y, w, h, cb)` list
+//! rebuilt every frame) — except in Rust the callback is data (a [`HitAction`]) rather than a
+//! closure, since a per-frame `FnMut(&mut AppState)` would fight the borrow checker for no real
+//! benefit here.
+//!
+//! Each view ticket (39 for Scanner, 40-43 for the rest) registers its own regions into the same
+//! registry during its render pass; the event loop clears and rebuilds it every frame, then
+//! resolves one click against whatever was registered on the frame just drawn.
+
+use aikill_core::Kind;
+use ratatui::layout::Rect;
+
+/// What a click resolves to. New variants are added by later view tickets as their own regions
+/// need them — kept flat rather than per-view enums so one registry/dispatch site handles every
+/// view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitAction {
+    /// Select this row in the current view's flat list (Scanner's/Path tree's `list_index`).
+    SelectListIndex(usize),
+    /// Clicked a status-bar stat or the marked-share bar. `design/README.md` says these are
+    /// "clickable (selects it)" but `AppState`'s State Management shape has no concept of a
+    /// selected *stat* — there's nothing to select. Registered (so the region exists and is
+    /// visually consistent with the spec) but intentionally inert; flagged in this ticket's
+    /// resolution as a judgment call rather than silently dropped.
+    StatusBarNoop,
+    /// Path tree's `[A]` bulk-action button.
+    MarkAllSafe,
+    /// Path tree's `[C]`/`[S]` bulk-action buttons.
+    MarkAllKind(Kind),
+    /// Path tree's `[O]` bulk-action button.
+    MarkAllOrphaned,
+    /// Path tree's `[N]` bulk-action button.
+    ClearMarks,
+    /// Path tree's "+ add pattern `[k]`" row — opens `config.toml` in `$EDITOR`. Mouse-only: the
+    /// keyboard `k` is already the global vim-style "move up" alias (see `path_tree.rs`'s note on
+    /// why this doesn't rebind it).
+    OpenKeepListEditor,
+    /// Agent split's sidebar row — selects that agent (`AppState::select_agent_index`).
+    SelectAgentIndex(usize),
+    /// Agent split's Detail block "`[space] mark`" action hint.
+    ToggleMarkSelected,
+    /// Agent split's Detail block "`[d] delete`" action hint.
+    OpenDeleteConfirm,
+    /// Triage's card grid — selects that card (`AppState::select_card_index`), found-only unlike
+    /// Agent split's [`HitAction::SelectAgentIndex`].
+    SelectCardIndex(usize),
+}
+
+#[derive(Default)]
+pub struct HitRegistry {
+    regions: Vec<(Rect, HitAction)>,
+}
+
+impl HitRegistry {
+    pub fn clear(&mut self) {
+        self.regions.clear();
+    }
+
+    pub fn register(&mut self, rect: Rect, action: HitAction) {
+        self.regions.push((rect, action));
+    }
+
+    /// Last-registered region wins on overlap (mirrors the prototype's registry, and matches
+    /// draw order: later-drawn = on top).
+    pub fn hit(&self, col: u16, row: u16) -> Option<HitAction> {
+        self.regions
+            .iter()
+            .rev()
+            .find(|(rect, _)| rect_contains(*rect, col, row))
+            .map(|(_, action)| *action)
+    }
+}
+
+fn rect_contains(rect: Rect, col: u16, row: u16) -> bool {
+    col >= rect.x && col < rect.x + rect.width && row >= rect.y && row < rect.y + rect.height
+}

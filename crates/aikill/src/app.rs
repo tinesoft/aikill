@@ -8,10 +8,10 @@
 
 use std::collections::HashSet;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use aikill_core::{AgentId, Risk, Target};
+use aikill_core::{AgentId, Kind, OrphanStatus, Risk, Target};
 use crossterm::event::KeyCode;
 
 use crate::config::{Accent, Config, Theme};
@@ -173,9 +173,15 @@ pub enum Modal {
     // Deleting modal shown in `design/README.md`; only its presence/length is exercised by tests
     // today.
     Deleting {
-        #[allow(dead_code)]
         lines: Vec<String>,
         done: bool,
+        /// Final totals, added alongside the modal-rendering ticket so the Deleting modal's
+        /// completion footer (`✓ freed 2.31 GB · 0 errors`) can render straight from `AppState`
+        /// rather than re-parsing `lines`. `confirm_delete` already computes a [`DeleteOutcome`]
+        /// with the same numbers for its caller; this duplicates them onto the modal itself.
+        freed_bytes: u64,
+        deleted_count: u64,
+        error_count: u64,
     },
     Help,
     Quit,
@@ -190,6 +196,12 @@ pub struct ScanProgress {
     pub pct: u8,
     pub log: Vec<(PathBuf, AgentId)>,
     pub finished: bool,
+    /// Wall-clock time since the scan started, updated on every [`AppState::poll_scan`] call.
+    /// Added by [Shared chrome + Splash + Scanner reference
+    /// screen](../../../.scratch/aikill/issues/39-ratatui-chrome-splash-scanner.md) — the
+    /// header's `scanned ~/ · 3.4s · N targets` summary needs an elapsed time and nothing tracked
+    /// one yet.
+    pub elapsed: std::time::Duration,
 }
 
 /// What a completed delete pass did, for the caller (status bar / headless log) to report.
@@ -223,6 +235,7 @@ pub struct AppState {
 
     home: PathBuf,
     scan_rx: Option<Receiver<Target>>,
+    scan_started: Option<std::time::Instant>,
 }
 
 impl AppState {
@@ -251,7 +264,39 @@ impl AppState {
             index_path,
             home,
             scan_rx: None,
+            scan_started: None,
         }
+    }
+
+    /// The `$HOME`-equivalent base every adapter's fixed paths hang off, for display (the
+    /// header's `scanned ~/ · ...` summary).
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    /// Where `config.toml` lives, for the Path tree view's "open in `$EDITOR`" action, which
+    /// needs the path itself (to hand to the editor) and reloads through [`Self::reload_config`]
+    /// afterward rather than assuming the on-disk file didn't change underneath it.
+    pub fn config_path(&self) -> &Path {
+        &self.config_path
+    }
+
+    /// Re-reads `config.toml` from disk (called after the Path tree view's "open in `$EDITOR`"
+    /// action returns, since the user may have just hand-edited the keep-list) and re-applies it
+    /// to already-scanned `targets` — otherwise a newly added keep-list pattern wouldn't take
+    /// effect until the next full rescan. Returns a notice to surface if the reload hit a problem
+    /// (mirrors [`crate::config::LoadResult`]'s convention: every failure mode degrades rather
+    /// than erroring).
+    pub fn reload_config(&mut self) -> Option<String> {
+        let load = crate::config::load_or_init(&self.config_path);
+        self.config = load.config;
+        self.targets = crate::config::apply_keep_list(
+            std::mem::take(&mut self.targets),
+            &self.home,
+            &self.config.keep_list,
+        );
+        self.clamp_selection();
+        load.notice
     }
 
     // ---- scanning ----------------------------------------------------------------------------
@@ -263,6 +308,7 @@ impl AppState {
         self.targets.clear();
         self.marked.clear();
         self.scan = ScanProgress::default();
+        self.scan_started = Some(std::time::Instant::now());
         let outcome = aikill_core::scan(aikill_core::all_adapters(), self.home.clone());
         self.scan_rx = Some(outcome.targets);
     }
@@ -276,6 +322,9 @@ impl AppState {
         let Some(rx) = &self.scan_rx else {
             return false;
         };
+        if let Some(started) = self.scan_started {
+            self.scan.elapsed = started.elapsed();
+        }
         let mut changed = false;
         loop {
             match rx.try_recv() {
@@ -291,6 +340,9 @@ impl AppState {
                 Err(TryRecvError::Disconnected) => {
                     self.scan.finished = true;
                     self.scan.pct = 100;
+                    if let Some(started) = self.scan_started {
+                        self.scan.elapsed = started.elapsed();
+                    }
                     self.scan_rx = None;
                     self.targets =
                         aikill_core::model::dedup_rules_files(std::mem::take(&mut self.targets));
@@ -299,7 +351,16 @@ impl AppState {
                         &self.home,
                         &self.config.keep_list,
                     );
-                    self.view = View::Scanner;
+                    // Only auto-navigate off the splash, per `design/README.md`'s "auto-
+                    // transitions off the splash once the scan completes" — not off whatever view
+                    // the user may have already switched to while the scan was still streaming in
+                    // the background (`switch_view` doesn't gate on scan completion, so that's a
+                    // reachable state). A real bug this ticket's own pty verification exposed:
+                    // switching to Triage mid-scan snapped straight back to Scanner the instant
+                    // the scan finished, discarding the user's navigation.
+                    if self.view == View::Splash {
+                        self.view = View::Scanner;
+                    }
                     self.clamp_selection();
                     changed = true;
                     break;
@@ -354,7 +415,11 @@ impl AppState {
             .collect()
     }
 
-    fn targets_for_agent(&self, agent: AgentId) -> Vec<&Target> {
+    /// `pub(crate)` rather than private: [Agent split](../../../.scratch/aikill/issues/41-ratatui-agent-split.md)
+    /// renders straight off this (its per-agent list is deliberately this, not
+    /// [`Self::visible_targets`] filtered by agent — unsorted, unfiltered, matching what
+    /// [`Self::move_selection`]/[`Self::toggle_mark_selected`] already navigate).
+    pub(crate) fn targets_for_agent(&self, agent: AgentId) -> Vec<&Target> {
         self.targets.iter().filter(|t| t.agent == agent).collect()
     }
 
@@ -385,7 +450,15 @@ impl AppState {
                 let len = agent.map(|a| self.targets_for_agent(a).len()).unwrap_or(0);
                 self.selection.list_index = move_bounded(self.selection.list_index, delta, len);
             }
-            View::Splash | View::Overview | View::Triage => {}
+            View::Triage => {
+                let agent = self
+                    .agents_with_targets()
+                    .get(self.selection.card_index)
+                    .copied();
+                let len = agent.map(|a| self.targets_for_agent(a).len()).unwrap_or(0);
+                self.selection.list_index = move_bounded(self.selection.list_index, delta, len);
+            }
+            View::Splash | View::Overview => {}
         }
     }
 
@@ -400,9 +473,57 @@ impl AppState {
             View::Triage => {
                 let len = self.agents_with_targets().len();
                 self.selection.card_index = move_bounded(self.selection.card_index, delta, len);
+                self.selection.list_index = 0;
             }
             _ => {}
         }
+    }
+
+    /// Mouse click support (the ratatui screen tickets' hit-test registry): sets the current
+    /// view's list selection directly to a clicked row, clamped to whatever that view's list
+    /// actually is — [`Self::visible_targets`] for Scanner/Path tree, but Agent split's own
+    /// per-agent list (see [`Self::move_selection`]) for Agent split, matching
+    /// [Agent split](../../../.scratch/aikill/issues/41-ratatui-agent-split.md)'s click-to-select
+    /// list rows. `AppState` had no absolute-index setter before [Shared chrome + Splash +
+    /// Scanner reference screen](../../../.scratch/aikill/issues/39-ratatui-chrome-splash-scanner.md)
+    /// added this — [`Self::move_selection`] is relative-only.
+    pub fn select_list_index(&mut self, index: usize) {
+        let len = match self.view {
+            View::AgentSplit => {
+                let agent = Self::all_agent_ids()
+                    .get(self.selection.agent_index)
+                    .copied();
+                agent.map(|a| self.targets_for_agent(a).len()).unwrap_or(0)
+            }
+            View::Triage => {
+                let agent = self
+                    .agents_with_targets()
+                    .get(self.selection.card_index)
+                    .copied();
+                agent.map(|a| self.targets_for_agent(a).len()).unwrap_or(0)
+            }
+            _ => self.visible_targets().len(),
+        };
+        self.selection.list_index = clamp_index(index, len);
+    }
+
+    /// Agent split's sidebar click: selects an agent directly by its position in
+    /// [`Self::all_agent_ids`] (mirrors [`Self::move_agent_selection`]'s `AgentSplit` arm,
+    /// including its reset of `list_index` back to the top of the newly-selected agent's list).
+    pub fn select_agent_index(&mut self, index: usize) {
+        let len = Self::all_agent_ids().len();
+        self.selection.agent_index = clamp_index(index, len);
+        self.selection.list_index = 0;
+    }
+
+    /// Triage's card click: selects a card directly by its position in
+    /// [`Self::agents_with_targets`] (found-only, unlike [`Self::select_agent_index`]'s full
+    /// agent list) — mirrors [`Self::move_agent_selection`]'s `Triage` arm, including its reset
+    /// of `list_index` back to the top of the newly-selected card's detail-strip list.
+    pub fn select_card_index(&mut self, index: usize) {
+        let len = self.agents_with_targets().len();
+        self.selection.card_index = clamp_index(index, len);
+        self.selection.list_index = 0;
     }
 
     /// Re-clamps every selection cursor to its view's current item count. Called after anything
@@ -439,7 +560,18 @@ impl AppState {
                         .map(|t| t.id.clone())
                 })
             }
-            View::Splash | View::Overview | View::Triage => None,
+            View::Triage => {
+                let agent = self
+                    .agents_with_targets()
+                    .get(self.selection.card_index)
+                    .copied();
+                agent.and_then(|a| {
+                    self.targets_for_agent(a)
+                        .get(self.selection.list_index)
+                        .map(|t| t.id.clone())
+                })
+            }
+            View::Splash | View::Overview => None,
         };
         if let Some(id) = id {
             if !self.marked.remove(&id) {
@@ -454,6 +586,33 @@ impl AppState {
             .visible_targets()
             .into_iter()
             .filter(|target| target.risk == Risk::Safe)
+            .map(|target| target.id.clone())
+            .collect();
+        self.marked.extend(ids);
+    }
+
+    /// Path tree's `[C]`/`[S]` bulk actions: mark every currently visible path of a given `Kind`
+    /// (caches/indexes = `Kind::Cache`, session transcripts = `Kind::Sessions`), regardless of
+    /// `Risk` — mirrors [`Self::mark_all_safe`]'s pattern but by kind instead of risk. Not
+    /// risk-gated because marking is never itself destructive; `confirm_delete` is what enforces
+    /// protection.
+    pub fn mark_all_by_kind(&mut self, kind: Kind) {
+        let ids: Vec<String> = self
+            .visible_targets()
+            .into_iter()
+            .filter(|target| target.kind == kind)
+            .map(|target| target.id.clone())
+            .collect();
+        self.marked.extend(ids);
+    }
+
+    /// Path tree's `[O]` bulk action: mark every currently visible path whose owning project is
+    /// confirmed or inferred orphaned (repo gone), at any [`aikill_core::Confidence`].
+    pub fn mark_all_orphaned(&mut self) {
+        let ids: Vec<String> = self
+            .visible_targets()
+            .into_iter()
+            .filter(|target| matches!(target.orphaned, OrphanStatus::Orphaned { .. }))
             .map(|target| target.id.clone())
             .collect();
         self.marked.extend(ids);
@@ -566,7 +725,13 @@ impl AppState {
         }
 
         self.clamp_selection();
-        self.modal = Modal::Deleting { lines, done: true };
+        self.modal = Modal::Deleting {
+            lines,
+            done: true,
+            freed_bytes: outcome.freed_bytes,
+            deleted_count: outcome.deleted_count,
+            error_count: outcome.error_count,
+        };
         outcome
     }
 
@@ -768,6 +933,130 @@ mod tests {
         assert_eq!(state.marked.len(), 1);
         let id = &state.targets[0].id;
         assert!(state.marked.contains(id));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mark_all_by_kind_marks_only_matching_kind() {
+        let dir = unique_temp_dir("mark-all-kind");
+        let mut state = fixture_state(&dir);
+        let cache = Target::new(
+            AgentId::Claude,
+            PathBuf::from("/cache"),
+            Kind::Cache,
+            10,
+            1,
+            SystemTime::now(),
+            Risk::Safe,
+            OrphanStatus::NotApplicable,
+            "test",
+        );
+        let sessions = Target::new(
+            AgentId::Claude,
+            PathBuf::from("/sessions"),
+            Kind::Sessions,
+            10,
+            1,
+            SystemTime::now(),
+            Risk::Review,
+            OrphanStatus::NotApplicable,
+            "test",
+        );
+        let cache_id = cache.id.clone();
+        state.targets = vec![cache, sessions];
+
+        state.mark_all_by_kind(Kind::Cache);
+
+        assert_eq!(state.marked.len(), 1);
+        assert!(state.marked.contains(&cache_id));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mark_all_orphaned_marks_only_orphaned_targets() {
+        let dir = unique_temp_dir("mark-all-orphaned");
+        let mut state = fixture_state(&dir);
+        let orphaned = Target::new(
+            AgentId::Claude,
+            PathBuf::from("/orphaned"),
+            Kind::Sessions,
+            10,
+            1,
+            SystemTime::now(),
+            Risk::Review,
+            OrphanStatus::Orphaned {
+                confidence: aikill_core::Confidence::Confirmed,
+            },
+            "test",
+        );
+        let not_orphaned = Target::new(
+            AgentId::Claude,
+            PathBuf::from("/not-orphaned"),
+            Kind::Sessions,
+            10,
+            1,
+            SystemTime::now(),
+            Risk::Review,
+            OrphanStatus::NotOrphaned,
+            "test",
+        );
+        let unknown = Target::new(
+            AgentId::Claude,
+            PathBuf::from("/unknown"),
+            Kind::Sessions,
+            10,
+            1,
+            SystemTime::now(),
+            Risk::Review,
+            OrphanStatus::Unknown,
+            "test",
+        );
+        let orphaned_id = orphaned.id.clone();
+        state.targets = vec![orphaned, not_orphaned, unknown];
+
+        state.mark_all_orphaned();
+
+        assert_eq!(state.marked.len(), 1);
+        assert!(state.marked.contains(&orphaned_id));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reload_config_reapplies_keep_list_to_existing_targets() {
+        let dir = unique_temp_dir("reload-config");
+        let mut state = fixture_state(&dir);
+        let t = target(
+            AgentId::Claude,
+            dir.join("secret").to_str().unwrap(),
+            Risk::Safe,
+            10,
+        );
+        state.targets = vec![t];
+
+        let config = Config {
+            keep_list: vec!["secret".to_string()],
+            ..Config::default()
+        };
+        config.save(&state.config_path).unwrap();
+
+        let notice = state.reload_config();
+
+        assert!(notice.is_none());
+        assert_eq!(state.config.keep_list, vec!["secret".to_string()]);
+        assert_eq!(state.targets[0].risk, Risk::Keep);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_path_matches_constructor_argument() {
+        let dir = unique_temp_dir("config-path-getter");
+        let state = fixture_state(&dir);
+
+        assert_eq!(state.config_path(), dir.join("config.toml"));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -986,6 +1275,109 @@ mod tests {
     }
 
     #[test]
+    fn move_selection_bounded_on_triage_view() {
+        let dir = unique_temp_dir("move-sel-triage");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![
+            target(AgentId::Claude, "/a", Risk::Safe, 10),
+            target(AgentId::Claude, "/b", Risk::Safe, 20),
+            target(AgentId::Codex, "/c", Risk::Safe, 10),
+        ];
+        state.selection.card_index = 0; // Claude, 2 targets
+
+        state.move_selection(1);
+        assert_eq!(state.selection.list_index, 1);
+        state.move_selection(1);
+        assert_eq!(
+            state.selection.list_index, 1,
+            "must not exceed Claude's 2 targets"
+        );
+
+        state.selection.card_index = 1; // Codex, 1 target
+        state.selection.list_index = 0;
+        state.move_selection(1);
+        assert_eq!(
+            state.selection.list_index, 0,
+            "must not exceed Codex's 1 target"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn select_card_index_resets_list_index() {
+        let dir = unique_temp_dir("select-card-index");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![
+            target(AgentId::Claude, "/a", Risk::Safe, 10),
+            target(AgentId::Codex, "/b", Risk::Safe, 10),
+        ];
+        state.selection.list_index = 1;
+
+        state.select_card_index(1);
+
+        assert_eq!(state.selection.card_index, 1);
+        assert_eq!(state.selection.list_index, 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn select_card_index_clamps_to_found_agents_len() {
+        let dir = unique_temp_dir("select-card-index-clamp");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![target(AgentId::Claude, "/a", Risk::Safe, 10)];
+
+        state.select_card_index(9);
+
+        assert_eq!(state.selection.card_index, 0, "only 1 agent found");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn toggle_mark_selected_on_triage_view() {
+        let dir = unique_temp_dir("mark-toggle-triage");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        let a = target(AgentId::Claude, "/a", Risk::Safe, 10);
+        let b = target(AgentId::Codex, "/b", Risk::Safe, 10);
+        let a_id = a.id.clone();
+        state.targets = vec![a, b];
+        state.selection.card_index = 1; // Codex
+        state.selection.list_index = 0;
+
+        state.toggle_mark_selected();
+
+        assert_eq!(state.marked.len(), 1);
+        assert!(!state.marked.contains(&a_id), "must mark Codex, not Claude");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn move_agent_selection_resets_list_index_on_triage() {
+        let dir = unique_temp_dir("move-agent-sel-triage-reset");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![
+            target(AgentId::Claude, "/a", Risk::Safe, 10),
+            target(AgentId::Codex, "/b", Risk::Safe, 10),
+        ];
+        state.selection.list_index = 1;
+
+        state.move_agent_selection(1);
+
+        assert_eq!(state.selection.card_index, 1);
+        assert_eq!(state.selection.list_index, 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn toggle_theme_persists_immediately() {
         let dir = unique_temp_dir("toggle-theme");
         let mut state = fixture_state(&dir);
@@ -1185,6 +1577,36 @@ mod tests {
         assert!(state.scan.finished);
         assert_eq!(state.scan.pct, 100);
         assert_eq!(state.view, View::Scanner);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn poll_scan_finishing_does_not_clobber_a_view_the_user_already_switched_to() {
+        let dir = unique_temp_dir("poll-scan-preserves-view");
+        let mut state = fixture_state(&dir);
+        let (tx, rx) = mpsc::channel();
+        state.scan_rx = Some(rx);
+        state.view = View::Splash;
+
+        tx.send(target(AgentId::Claude, "/a", Risk::Safe, 10))
+            .unwrap();
+        state.poll_scan();
+
+        // The user switches to Triage while the scan is still streaming in the background —
+        // `switch_view` doesn't gate on scan completion, so this is reachable.
+        state.switch_view(5);
+        assert_eq!(state.view, View::Triage);
+
+        drop(tx);
+        state.poll_scan();
+
+        assert!(state.scan.finished);
+        assert_eq!(
+            state.view,
+            View::Triage,
+            "scan completion must not override navigation away from the splash"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
