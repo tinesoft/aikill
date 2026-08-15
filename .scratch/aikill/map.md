@@ -342,6 +342,22 @@ graduated into tickets yet.
   --json` on this dev machine returns 429 targets across the 6 installed agents (Claude, Copilot,
   Cursor, Junie, Windsurf, Zed), zero scan errors. The scanner side of this map's Destination is
   now feature-complete for all 20 agents; the frontier moves to the ratatui/model-layer fog below.
+- [Chip colors + Triage layout for 20 agents](issues/34-chip-colors-triage-layout-20-agents.md) —
+  Triage cards are found-only (no card for an agent with 0 targets here); the card grid caps at 2
+  visible rows and scrolls past that, signalled by an edge scrollbar (winner of 3 prototyped
+  affordances — partial-row peek-fade and a row-counter footer lost); the detail strip below stays
+  pinned at its original height/position rather than shrinking. The 12 new chip colors follow the
+  existing 8's recipe (hue-spaced for max distinguishability, not clustered by product lineage),
+  derived by greedily maximizing pairwise hue spacing against the 7 fixed saturated originals
+  (windsurf's desaturated outlier stays a one-off). Ported into `design/README.md` (color table +
+  Triage section) and `Aikill.dc.html` (`AGENTS`/`AGENT_ORDER` extended to 20, `drawCards()`
+  rewritten, `onKey` fixed). Surfaced and fixed a related latent bug the ticket didn't originally
+  scope: Agent-split's sidebar (screen 2) also assumed ≤8 agents with no overflow handling — now
+  clips with a `+ N more` line. The prototype (`design/prototype-triage-20-agents.html`) was
+  captured on `prototype/triage-20-agent-chips`, not `develop`. Verified via Node-level syntax +
+  logic checks only (all 20 agents present, unique colors, overflow paths exercised in the data
+  layer); no browser/visual check was run — flagged for a human eyeball before treating this as
+  fully verified.
 
 ## Not yet specified
 
@@ -353,11 +369,6 @@ graduated into tickets yet.
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
-- **Chip colors + layout headroom for 20 agents** — `design/README.md`'s agent-chip color table
-  only defines fg/bg pairs for the original 8, and the Triage view is a fixed 2-row × 4-card grid
-  sized for 8. Both need a design pass (a `/prototype` ticket against `Aikill.dc.html`, not just an
-  ad hoc pick) once it's clear whether all 20 render at once or the UI needs pagination/scrolling —
-  not sharp enough to ticket yet.
 
 ## Out of scope
 
