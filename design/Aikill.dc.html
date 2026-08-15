@@ -508,7 +508,7 @@ class Component extends DCLogic {
     this.text(r.x+16,r.y+8,'· ● 12 safe  ◐ 5 review  ★ 3 protected',C('dim'));
     // per-agent bars
     this.box(r.x,r.y+11,lw,r.h-11,'By agent',C('border'),{titleFg:C('fg')});
-    const all=this.byAgent().sort((a,b)=>b.size-a.size); const mx=all[0].size;
+    const all=this.foundAgents().sort((a,b)=>b.size-a.size); const mx=(all[0]&&all[0].size)||1;
     const fitN=Math.floor((r.h-14)/3), ags=all.slice(0,fitN);
     let y=r.y+13;
     ags.forEach(a=>{

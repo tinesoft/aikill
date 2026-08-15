@@ -173,9 +173,12 @@ and `Protected`.
 
 Left column (52 %): `Reclaimable` hero block (height 11) — `marked for deletion` (`dim`), the reclaimable total in
 `accent` bold, `of 9.82 GB found across 8 agents` (`dim`), a full-width bar, then
-`⌫ 6 paths` + `· ● 12 safe  ◐ 5 review  ★ 3 protected`. Below it `By agent`: for each agent (as many as fit, then
-`+ N more · size  [↓] scroll`) a 3-row group — chip + name + right-aligned size on row 1 with
-`N paths · 1.1y idle` (`dim`) right-aligned before it, a full-width bar in the agent's color on row 2, blank row 3.
+`⌫ 6 paths` + `· ● 12 safe  ◐ 5 review  ★ 3 protected`. Below it `By agent`: **only agents that found
+≥1 target** (found-only, matching Triage's card grid — unlike Agent split's sidebar, this is a
+read-only summary, not a scoping list, so an agent with nothing found has nothing worth a row),
+sorted by size descending, as many as fit then `+ N more · size  [↓] scroll`; each a 3-row group —
+chip + name + right-aligned size on row 1 with `N paths · 1.1y idle` (`dim`) right-aligned before
+it, a full-width bar in the agent's color on row 2, blank row 3.
 
 Right column: `Biggest wins` (top 7 paths, `NN.` index in `faint`, path, right-aligned size, `dim` note underneath)
 and `Staleness` (five buckets `< 7 days`, `7–30 days`, `1–3 months`, `3–12 months`, `over a year`, each a label,
