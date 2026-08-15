@@ -24,7 +24,7 @@ fn main() {
 
 fn run_json_scan() {
     let home = home_dir();
-    let rx = aikill_core::scan(aikill_core::reference_adapters(), home);
+    let rx = aikill_core::scan(aikill_core::all_adapters(), home);
     let targets: Vec<aikill_core::Target> = rx.into_iter().collect();
     let targets = aikill_core::model::dedup_rules_files(targets);
     match serde_json::to_string_pretty(&targets) {

@@ -126,12 +126,40 @@ pub fn scan(adapters: Vec<Box<dyn AgentAdapter>>, home: PathBuf) -> Receiver<Tar
 /// across the 20-agent path-detection research: a pure filesystem walk (Claude Code), a
 /// VS-Code-fork `state.vscdb` read (Cursor), and an agent-owned SQLite store (opencode). The
 /// remaining 17 agents are mechanical repeats of one of these three patterns (scanner-adapters
-/// batch tickets).
+/// batch tickets). Kept around as a smaller/faster set for tests or docs; `all_adapters()` is
+/// what the CLI actually scans with.
 pub fn reference_adapters() -> Vec<Box<dyn AgentAdapter>> {
     vec![
         Box::new(ClaudeAdapter),
         Box::new(CursorAdapter),
         Box::new(OpencodeAdapter),
+    ]
+}
+
+/// Every `AgentAdapter` for the v1 20-agent scope (see the map's Notes), in the same order as
+/// `AgentId`'s variants. This is what the CLI's scan path uses.
+pub fn all_adapters() -> Vec<Box<dyn AgentAdapter>> {
+    vec![
+        Box::new(ClaudeAdapter),
+        Box::new(CodexAdapter),
+        Box::new(CopilotAdapter),
+        Box::new(CursorAdapter),
+        Box::new(GeminiAdapter),
+        Box::new(AiderAdapter),
+        Box::new(ContinueAdapter),
+        Box::new(WindsurfAdapter),
+        Box::new(AmpAdapter),
+        Box::new(ClineAdapter),
+        Box::new(ZedAdapter),
+        Box::new(GooseAdapter),
+        Box::new(OpencodeAdapter),
+        Box::new(JunieAdapter),
+        Box::new(DevinAdapter),
+        Box::new(FactoryDroidAdapter),
+        Box::new(RovodevAdapter),
+        Box::new(KilocodeAdapter),
+        Box::new(QwenAdapter),
+        Box::new(TraeAdapter),
     ]
 }
 
