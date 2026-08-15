@@ -409,33 +409,43 @@ graduated into tickets yet.
   `--force` permanent-delete, trash + full restore round-trip, conflict/not-found refusal) ran
   against a synthetic fixture home under `--root` instead of real agent data, deliberately, given
   how hard-to-reverse a real headless delete is — confirmed the real machine's trash stayed empty
-  throughout. 9 new unit tests, full `cargo`/Nx pipeline green. [Model layer: AppState + event loop
-  skeleton](issues/38-model-layer-appstate.md) is now the sole remaining frontier ticket. Nothing
-  committed — left for the user to review.
+  throughout. 9 new unit tests, full `cargo`/Nx pipeline green. Nothing committed — left for the
+  user to review.
+- [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) —
+  `crates/aikill/src/app.rs` implements `AppState` (`view`/`selection`/`marked`/`sort`/`filter`/
+  `modal`/`scan`, per `design/README.md`'s State Management shape) as plain, unit-testable
+  transition functions: scan streaming over `aikill_core::scan`'s own `Receiver<Target>` (no extra
+  thread needed), `t`/`T` persisting immediately via `Config::save`, a delete flow mirroring the
+  headless CLI's default protection exactly (`Risk::Keep`/`Risk::Review` both stay protected, only
+  `Safe` moves to trash — no `--force` equivalent interactively), and sort/filter/mark/selection
+  transitions bounded per view (`clamp_selection` re-bounds after anything that can shrink a
+  list). `main.rs` gained a real event loop (`crossterm` raw-mode/alt-screen + `ratatui::Terminal`
+  + bounded event polling → `AppState::handle_key`), replacing the old "interactive mode isn't
+  implemented yet" stub — `aikill` with no headless flags now actually runs it, rendering one
+  placeholder status line rather than any of the five designed screens (still ratatui-screen fog).
+  Added `crossterm`/`ratatui` as dependencies (previously only in `keywords`, not actually pulled
+  in). **Verified end-to-end with a real pty** (`script`): raw mode + alt screen enter/leave
+  exactly once, the loop redraws each ~80ms tick without busy-spinning, `q q` exits cleanly (exit
+  0) — no panics, no leaked terminal state; no screen content existed yet to visually verify, and
+  none was claimed. 29 new unit tests (58 total in the binary crate), full `cargo`/Nx pipeline
+  green. Nothing committed — left for the user to review. This was the map's last "carries
+  execution" gap — see Not yet specified below for what's left before the Destination is reached.
 
 ## Not yet specified
 
-With the scanner side of the Destination feature-complete for all 20 agents (per [Wire all 20
-scanner adapters into the CLI scan](issues/33-wire-all-adapters-into-cli.md)) and the design fully
-settled through 20 agents (per [Chip colors + Triage layout for 20 agents](issues/34-chip-colors-triage-layout-20-agents.md)),
-the frontier was empty — every ticket resolved, nothing left claimable — even though the
-Destination isn't reached. The gap: [Config schema](issues/11-config-schema.md) and [Trash/restore
-mechanics](issues/12-trash-restore-mechanics.md) were decided but never built (`grilling`-type
-tickets, not `task`), and [CLI & headless surface](issues/10-cli-headless-surface.md)'s flags
-were likewise only decided. Graduated four `task` tickets to close that gap: [Config
-persistence](issues/35-config-persistence.md), [Trash & restore mechanics:
-execution](issues/36-trash-restore-execution.md) (both unblocked, now the frontier), then [CLI
-headless surface: implement flags & restore subcommand](issues/37-cli-headless-execution.md) and
-[Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) (both blocked on
-the first two, since headless execution and the interactive event loop both need config loaded and
-trash/restore wired in to be real rather than stubbed).
+With [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) resolved,
+every piece the map's Notes called out (architecture, path detection, config/CLI surface, trash,
+release pipeline, and now the interactive model layer) has been decided *and* built. The frontier
+is empty again — the remaining gap to the Destination is entirely in the fog below, none of it
+sharp enough to ticket yet:
 
-- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — still
-  waits on [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md). Will
-  graduate into one ticket per screen/modal once that resolves.
+- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — now
+  buildable against a real `AppState`. Expected to graduate into one ticket per screen/modal (or a
+  small batched set) the next time this map is worked — not yet split because the natural
+  batching (shared chrome first vs. per-screen) hasn't been decided.
 - **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
-  tests) — sharpenable once [CLI headless surface](issues/37-cli-headless-execution.md) and
-  [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) exist.
+  tests) — sharpenable now that both [CLI headless surface](issues/37-cli-headless-execution.md)
+  and [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
 
