@@ -262,15 +262,23 @@ spec-kit's list) are now resolved.
 
 The "Scanner implementation" fog graduated into four tickets after a grilling session settled the
 `AgentAdapter` trait shape (channel-based streaming, adapter-internal ownership checks, dedup in
-`model`) and the crate/threading choices: [Scanner: AgentAdapter trait + 3 reference
-adapters](issues/29-scanner-adapter-trait.md) is the frontier (unblocked, unclaimed); the three
-per-storage-family adapter batches — [remaining filesystem-walk
+`model`) and the crate/threading choices. [Scanner: AgentAdapter trait + 3 reference
+adapters](issues/29-scanner-adapter-trait.md) is now resolved: `AgentAdapter` (channel-streaming,
+one `std::thread::scope`d thread per adapter), the `orphaned: OrphanStatus` field and 12 new
+`AgentId` variants ported into `Target`, `model::dedup_rules_files`, and three real reference
+adapters (`crates/aikill-core/src/scanner/{claude,cursor,opencode}.rs`) covering the filesystem-
+walk / VS-Code-fork-`state.vscdb` / agent-owned-SQLite families — verified end-to-end via a new
+`aikill --json` CLI flag against this dev machine's real Claude Code + Cursor installs (212 real
+targets, correct Safe/Review/Keep and orphan classification). One documented compromise: opencode's
+orphan status is aggregated per-DB rather than per-project (no live install to verify `storage/`'s
+per-project layout). Nothing committed — left for the user to review. This unblocks the three
+per-storage-family adapter batches, now the frontier: [remaining filesystem-walk
 agents](issues/30-scanner-adapters-filesystem-batch.md), [remaining VS-Code-fork SQLite
 agents](issues/31-scanner-adapters-vscode-sqlite-batch.md), [remaining agent-owned SQLite
-agents](issues/32-scanner-adapters-agent-sqlite-batch.md) — are each blocked on it. `AgentAdapter`
-is now in `CONTEXT.md`. Substantial fog remains beyond these four (see Not yet specified below):
-ratatui screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't graduated
-into tickets yet.
+agents](issues/32-scanner-adapters-agent-sqlite-batch.md) — each a mechanical repeat of one
+reference adapter's pattern. Substantial fog remains beyond these three (see Not yet specified
+below): ratatui screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't
+graduated into tickets yet.
 
 ## Not yet specified
 
