@@ -86,7 +86,10 @@ impl Config {
     /// Serialize and write this config to `path`, creating parent directories as needed. Not a
     /// comment-preserving writer — round-trips the data, not the scaffold's hand-written prose
     /// (per [Config schema](../../../.scratch/aikill/issues/11-config-schema.md): only the
-    /// `[ui]` section is ever rewritten by the app itself).
+    /// `[ui]` section is ever rewritten by the app itself). Not called yet — the `t`/`T` toggle
+    /// wiring that would call this is [Model layer: AppState + event loop
+    /// skeleton](../../../.scratch/aikill/issues/38-model-layer-appstate.md)'s job.
+    #[allow(dead_code)]
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let serialized = toml::to_string_pretty(self)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;

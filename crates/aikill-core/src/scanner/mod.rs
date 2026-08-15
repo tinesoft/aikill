@@ -46,13 +46,14 @@ pub use zed::ZedAdapter;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::SystemTime;
 
 use crate::model::{AgentId, Kind, OrphanStatus, Risk, Target};
 
 /// An error raised while a single adapter scans its agent's state.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ScanError {
     pub message: String,
 }
@@ -98,28 +99,53 @@ pub trait AgentAdapter: Send + Sync {
     fn scan(&self, home: &Path, tx: &Sender<Target>) -> Result<(), ScanError>;
 }
 
+/// The outcome of [`scan`]: the streamed targets, plus any per-adapter scan errors collected
+/// along the way. [`ScanOutcome::errors`] is only complete once `targets` has been drained to
+/// `None` — each adapter records its error, if any, right before its thread exits, which is
+/// guaranteed to happen before the last sender clone (and so `targets`) closes.
+pub struct ScanOutcome {
+    pub targets: Receiver<Target>,
+    errors: Arc<Mutex<Vec<(AgentId, ScanError)>>>,
+}
+
+impl ScanOutcome {
+    /// Errors collected from adapters whose scan failed, agent-tagged. Call only after `targets`
+    /// has yielded `None` — see the struct docs.
+    pub fn errors(&self) -> Vec<(AgentId, ScanError)> {
+        self.errors.lock().unwrap().clone()
+    }
+}
+
 /// Scans every adapter concurrently — one `std::thread::scope`d thread per adapter, no async
 /// runtime or thread pool, matching the ~20 I/O-bound-adapters shape decided for this trait.
 ///
-/// Returns immediately with a `Receiver` the caller can iterate as results stream in; the
-/// receiver yields `None` once every adapter has finished. An adapter whose scan fails logs to
-/// stderr and simply contributes no further targets — one bad adapter never aborts the others.
-pub fn scan(adapters: Vec<Box<dyn AgentAdapter>>, home: PathBuf) -> Receiver<Target> {
+/// Returns immediately with a [`ScanOutcome`] whose `targets` the caller can iterate as results
+/// stream in; the receiver yields `None` once every adapter has finished. An adapter whose scan
+/// fails logs to stderr, records the error (see [`ScanOutcome::errors`]), and simply contributes
+/// no further targets — one bad adapter never aborts the others.
+pub fn scan(adapters: Vec<Box<dyn AgentAdapter>>, home: PathBuf) -> ScanOutcome {
     let (tx, rx) = mpsc::channel();
+    let errors: Arc<Mutex<Vec<(AgentId, ScanError)>>> = Arc::new(Mutex::new(Vec::new()));
+    let errors_for_scan = Arc::clone(&errors);
     thread::spawn(move || {
         thread::scope(|scope| {
             for adapter in &adapters {
                 let tx = tx.clone();
                 let home = &home;
+                let errors = Arc::clone(&errors_for_scan);
                 scope.spawn(move || {
                     if let Err(err) = adapter.scan(home, &tx) {
                         eprintln!("aikill: {} scan failed: {err}", adapter.agent_id());
+                        errors.lock().unwrap().push((adapter.agent_id(), err));
                     }
                 });
             }
         });
     });
-    rx
+    ScanOutcome {
+        targets: rx,
+        errors,
+    }
 }
 
 /// The three reference adapters proving the trait against each storage-mechanism family found

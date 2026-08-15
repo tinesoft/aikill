@@ -1,50 +1,613 @@
-use std::path::PathBuf;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::{Duration, SystemTime};
 
-use clap::Parser;
+use aikill_core::{AgentId, Risk, Target};
+use clap::{Args, Parser, Subcommand};
+use serde::Serialize;
+use time::OffsetDateTime;
 
-// Not wired into `main()` yet — the `--config` flag and `t`/`T` toggle wiring land in
-// [CLI headless surface: implement flags & restore subcommand](../../../.scratch/aikill/issues/37-cli-headless-execution.md)
-// and [Model layer: AppState + event loop skeleton](../../../.scratch/aikill/issues/38-model-layer-appstate.md).
-#[allow(dead_code)]
 mod config;
-
-// Not wired into `main()` yet — calling the Retention Sweep and the `restore` subcommand land in
-// [CLI headless surface: implement flags & restore subcommand](../../../.scratch/aikill/issues/37-cli-headless-execution.md)
-// and [Model layer: AppState + event loop skeleton](../../../.scratch/aikill/issues/38-model-layer-appstate.md).
-#[allow(dead_code)]
 mod trash;
 
 /// Scan, size, triage, and safely delete leftover state from AI coding agents.
 #[derive(Parser)]
 #[command(name = "aikill", version, about)]
 struct Cli {
-    /// Dump every discovered target as JSON instead of launching the TUI.
+    #[command(subcommand)]
+    command: Option<Command>,
+
+    /// Override the $HOME-equivalent base every adapter's fixed paths hang off, plus where
+    /// ~/.aikill/config.toml, ~/.aikill/trash and ~/.aikill/index.json live. Advanced/testing use
+    /// (fixture home dirs, another user's home on a shared machine) — not a free-form scan root.
+    /// Global: works before or after `restore`.
+    #[arg(long, value_name = "PATH", global = true)]
+    root: Option<PathBuf>,
+
+    #[command(flatten)]
+    scan: ScanOpts,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Restore items from ~/.aikill/trash.
+    Restore(RestoreArgs),
+}
+
+/// Selection, action, and output flags shared by the root command's headless scan/delete path.
+///
+/// Presence of any of `safe`/`yes`/`older_than`/`json`/`agent`/`force`/`purge` triggers headless
+/// mode (TTY-independent); `root`/`config` are option-modifiers only and never trigger it on
+/// their own, per [CLI & headless surface](../../../.scratch/aikill/issues/10-cli-headless-surface.md).
+#[derive(Args, Default)]
+struct ScanOpts {
+    /// Restrict candidates to Risk::Safe.
+    #[arg(long)]
+    safe: bool,
+
+    /// Only include targets last used more than this long ago (e.g. 30d, 4w, 1y).
+    #[arg(long, value_name = "Nd|Nw|Ny")]
+    older_than: Option<String>,
+
+    /// Restrict to these agents (repeatable: --agent claude --agent codex, or comma-separated:
+    /// --agent claude,codex).
+    #[arg(long, value_delimiter = ',', value_parser = parse_agent_id)]
+    agent: Vec<AgentId>,
+
+    /// Alternate config.toml path.
+    #[arg(long, value_name = "PATH")]
+    config: Option<PathBuf>,
+
+    /// Actually execute the plan. Without it, headless mode prints the plan and exits 0 — an
+    /// implicit dry run, not an error.
+    #[arg(long)]
+    yes: bool,
+
+    /// Bypass the trash (permanent delete) and widen headless deletion to Risk::Review targets.
+    /// Risk::Keep stays undeletable regardless.
+    #[arg(long)]
+    force: bool,
+
+    /// Alias for --force — bypasses the trash and widens deletion to Risk::Review targets.
+    #[arg(long)]
+    purge: bool,
+
+    /// Dump JSON instead of human-formatted output.
     #[arg(long)]
     json: bool,
 }
 
-fn main() {
-    let cli = Cli::parse();
+#[derive(Args)]
+struct RestoreArgs {
+    /// Trash item id to restore. Omit with --all to restore everything, or omit both to open the
+    /// interactive picker (not implemented outside a TTY UI yet).
+    id: Option<String>,
 
-    if cli.json {
-        run_json_scan();
-    }
+    /// Restore every item currently in the trash.
+    #[arg(long)]
+    all: bool,
 
-    // No headless flag present — TUI launch isn't implemented yet (waits on the model layer
-    // being built out per the map's "Not yet specified").
+    /// List trash contents (id, original path, trashed-at, size, days-remaining) instead of
+    /// restoring.
+    #[arg(long)]
+    list: bool,
+
+    /// Dump JSON instead of human-formatted output.
+    #[arg(long)]
+    json: bool,
+
+    /// Actually restore. Without it, an id/--all restore prints a dry-run plan and exits 0.
+    #[arg(long)]
+    yes: bool,
 }
 
-fn run_json_scan() {
-    let home = home_dir();
-    let rx = aikill_core::scan(aikill_core::all_adapters(), home);
-    let targets: Vec<aikill_core::Target> = rx.into_iter().collect();
-    let targets = aikill_core::model::dedup_rules_files(targets);
-    match serde_json::to_string_pretty(&targets) {
-        Ok(json) => println!("{json}"),
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match cli.command {
+        Some(Command::Restore(args)) => run_restore(args, cli.root),
+        None => run_scan(cli.scan, cli.root),
+    }
+}
+
+fn is_headless(opts: &ScanOpts) -> bool {
+    opts.safe
+        || opts.yes
+        || opts.older_than.is_some()
+        || opts.json
+        || !opts.agent.is_empty()
+        || opts.force
+        || opts.purge
+}
+
+fn run_scan(opts: ScanOpts, root: Option<PathBuf>) -> ExitCode {
+    if !is_headless(&opts) {
+        eprintln!(
+            "aikill: interactive mode isn't implemented yet — pass headless flags (see --help) or run `aikill restore`."
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    let older_than = match opts.older_than.as_deref().map(parse_older_than).transpose() {
+        Ok(duration) => duration,
         Err(err) => {
-            eprintln!("aikill: failed to serialize scan results: {err}");
-            std::process::exit(2);
+            eprintln!("aikill: {err}");
+            return ExitCode::from(1);
         }
+    };
+
+    let home = root.unwrap_or_else(home_dir);
+    let config_path = opts
+        .config
+        .clone()
+        .unwrap_or_else(|| config::default_path(&home));
+    let config_load = config::load_or_init(&config_path);
+    if let Some(notice) = config_load.notice {
+        eprintln!("{notice}");
+    }
+    let cfg = config_load.config;
+
+    let mut index = run_retention_sweep(&home);
+
+    let outcome = aikill_core::scan(aikill_core::all_adapters(), home.clone());
+    let targets: Vec<Target> = outcome.targets.iter().collect();
+    let scan_errors = outcome.errors();
+    for (agent, err) in &scan_errors {
+        eprintln!("aikill: {agent} scan failed: {err}");
+    }
+
+    let targets = aikill_core::model::dedup_rules_files(targets);
+    let targets = config::apply_keep_list(targets, &home, &cfg.keep_list);
+    let now = SystemTime::now();
+    let candidates = filter_targets(targets, &opts, older_than, now);
+
+    if !opts.yes {
+        print_plan(&candidates, opts.json);
+        return if scan_errors.is_empty() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
+    }
+
+    let bypass = opts.force || opts.purge;
+    let trash_dir = trash::default_trash_dir(&home);
+    let index_path = trash::default_index_path(&home);
+    let mut executed = Vec::with_capacity(candidates.len());
+    let mut freed_bytes = 0u64;
+    let mut deleted_count = 0u64;
+    let mut error_count = 0u64;
+
+    for target in candidates {
+        let protected = target.risk == Risk::Keep || (target.risk == Risk::Review && !bypass);
+        let (deleted, error) = if protected {
+            (false, None)
+        } else if bypass {
+            match delete_permanently(&target.path) {
+                Ok(()) => (true, None),
+                Err(err) => (false, Some(err.to_string())),
+            }
+        } else {
+            match trash::move_to_trash(&target, &trash_dir, &index.items) {
+                Ok(item) => {
+                    index.items.push(item);
+                    (true, None)
+                }
+                Err(err) => (false, Some(err.to_string())),
+            }
+        };
+        if deleted {
+            freed_bytes += target.size_bytes;
+            deleted_count += 1;
+        }
+        if error.is_some() {
+            error_count += 1;
+        }
+        executed.push(ExecutedTarget {
+            target,
+            deleted,
+            error,
+        });
+    }
+
+    if let Err(err) = index.save(&index_path) {
+        eprintln!("aikill: could not save trash index after delete: {err}");
+    }
+
+    print_executed(executed, freed_bytes, deleted_count, error_count, opts.json);
+
+    if !scan_errors.is_empty() {
+        ExitCode::from(2)
+    } else if error_count > 0 {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn run_restore(args: RestoreArgs, root: Option<PathBuf>) -> ExitCode {
+    if args.list && (args.all || args.id.is_some()) {
+        eprintln!("aikill: --list can't be combined with an id or --all");
+        return ExitCode::from(1);
+    }
+    if args.all && args.id.is_some() {
+        eprintln!("aikill: pass either an id or --all, not both");
+        return ExitCode::from(1);
+    }
+
+    let home = root.unwrap_or_else(home_dir);
+    let mut index = run_retention_sweep(&home);
+    let index_path = trash::default_index_path(&home);
+
+    if args.list {
+        print_restore_list(&index, args.json);
+        return ExitCode::SUCCESS;
+    }
+
+    let ids: Vec<String> = if args.all {
+        index.items.iter().map(|item| item.id.clone()).collect()
+    } else if let Some(id) = &args.id {
+        vec![id.clone()]
+    } else {
+        eprintln!(
+            "aikill: interactive restore picker isn't implemented yet — use `aikill restore --list`, `aikill restore <id> --yes`, or `aikill restore --all --yes`."
+        );
+        return ExitCode::SUCCESS;
+    };
+
+    if ids.is_empty() {
+        println!("aikill: nothing in the trash to restore.");
+        return ExitCode::SUCCESS;
+    }
+
+    if !args.yes {
+        print_restore_plan(&index, &ids, args.json);
+        return ExitCode::SUCCESS;
+    }
+
+    let mut results = Vec::with_capacity(ids.len());
+    let mut error_count = 0u64;
+    for id in &ids {
+        match trash::restore(&mut index, id) {
+            Ok(item) => results.push(RestoreResult {
+                id: id.clone(),
+                restored_to: Some(item.original_path),
+                error: None,
+            }),
+            Err(err) => {
+                error_count += 1;
+                results.push(RestoreResult {
+                    id: id.clone(),
+                    restored_to: None,
+                    error: Some(err.to_string()),
+                });
+            }
+        }
+    }
+
+    if let Err(err) = index.save(&index_path) {
+        eprintln!("aikill: could not save trash index after restore: {err}");
+    }
+
+    print_restore_results(&results, args.json);
+
+    if error_count > 0 {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// Runs the Retention Sweep at the start of every invocation (TUI and headless alike, per
+/// [Trash/restore mechanics](../../../.scratch/aikill/issues/12-trash-restore-mechanics.md)),
+/// surfacing its notice to stderr and persisting the result. Returns the swept index so callers
+/// don't have to reload it.
+fn run_retention_sweep(home: &Path) -> trash::TrashIndex {
+    let index_path = trash::default_index_path(home);
+    let load = trash::load_or_init(&index_path);
+    if let Some(notice) = load.notice {
+        eprintln!("{notice}");
+    }
+    let mut index = load.index;
+    let outcome = trash::retention_sweep(&mut index, OffsetDateTime::now_utc());
+    if !outcome.purged.is_empty() || !outcome.failed.is_empty() {
+        let failed_suffix = if outcome.failed.is_empty() {
+            String::new()
+        } else {
+            format!(", {} failed to purge", outcome.failed.len())
+        };
+        eprintln!(
+            "aikill: retention sweep purged {} expired trash item(s){failed_suffix}",
+            outcome.purged.len()
+        );
+    }
+    if let Err(err) = index.save(&index_path) {
+        eprintln!("aikill: could not save trash index after retention sweep: {err}");
+    }
+    index
+}
+
+fn filter_targets(
+    targets: Vec<Target>,
+    opts: &ScanOpts,
+    older_than: Option<Duration>,
+    now: SystemTime,
+) -> Vec<Target> {
+    targets
+        .into_iter()
+        .filter(|target| {
+            if opts.safe && target.risk != Risk::Safe {
+                return false;
+            }
+            if let Some(threshold) = older_than {
+                let age = now.duration_since(target.last_used).unwrap_or_default();
+                if age < threshold {
+                    return false;
+                }
+            }
+            if !opts.agent.is_empty() && !opts.agent.contains(&target.agent) {
+                return false;
+            }
+            true
+        })
+        .collect()
+}
+
+fn delete_permanently(path: &Path) -> io::Result<()> {
+    if path.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+fn parse_agent_id(s: &str) -> Result<AgentId, String> {
+    let known: Vec<AgentId> = aikill_core::all_adapters()
+        .iter()
+        .map(|adapter| adapter.agent_id())
+        .collect();
+    known
+        .iter()
+        .copied()
+        .find(|id| id.as_str() == s)
+        .ok_or_else(|| {
+            format!(
+                "unknown agent '{s}' (expected one of: {})",
+                known
+                    .iter()
+                    .map(|id| id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
+}
+
+fn parse_older_than(s: &str) -> Result<Duration, String> {
+    if s.is_empty() {
+        return Err("empty --older-than value (expected e.g. 30d, 4w, 1y)".to_string());
+    }
+    let (num_part, unit) = s.split_at(s.len() - 1);
+    let n: u64 = num_part
+        .parse()
+        .map_err(|_| format!("invalid --older-than value '{s}' (expected e.g. 30d, 4w, 1y)"))?;
+    let secs_per_unit: u64 = match unit {
+        "d" => 86_400,
+        "w" => 7 * 86_400,
+        "y" => 365 * 86_400,
+        other => {
+            return Err(format!(
+                "invalid --older-than unit '{other}' in '{s}' (expected d, w, or y)"
+            ));
+        }
+    };
+    Ok(Duration::from_secs(n.saturating_mul(secs_per_unit)))
+}
+
+#[derive(Serialize)]
+struct ExecutedTarget {
+    #[serde(flatten)]
+    target: Target,
+    deleted: bool,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ExecutedSummary {
+    freed_bytes: u64,
+    count: u64,
+    errors: u64,
+}
+
+#[derive(Serialize)]
+struct ExecutedOutput {
+    targets: Vec<ExecutedTarget>,
+    summary: ExecutedSummary,
+}
+
+#[derive(Serialize)]
+struct RestoreListItem {
+    id: String,
+    original_path: PathBuf,
+    trashed_at: String,
+    size_bytes: u64,
+    days_remaining: i64,
+}
+
+#[derive(Serialize)]
+struct RestoreResult {
+    id: String,
+    restored_to: Option<PathBuf>,
+    error: Option<String>,
+}
+
+fn print_plan(targets: &[Target], json: bool) {
+    if json {
+        match serde_json::to_string_pretty(targets) {
+            Ok(s) => println!("{s}"),
+            Err(err) => eprintln!("aikill: failed to serialize plan: {err}"),
+        }
+        return;
+    }
+    if targets.is_empty() {
+        println!("aikill: nothing matched.");
+        return;
+    }
+    let mut total = 0u64;
+    for target in targets {
+        total += target.size_bytes;
+        println!(
+            "{:<7} {:<10} {:<8} {:>10}  {}",
+            debug_lower(&target.risk),
+            target.agent,
+            debug_lower(&target.kind),
+            format_bytes(target.size_bytes),
+            target.path.display()
+        );
+    }
+    println!(
+        "\n{} target(s), {} total (dry run — pass --yes to execute)",
+        targets.len(),
+        format_bytes(total)
+    );
+}
+
+fn print_executed(
+    executed: Vec<ExecutedTarget>,
+    freed_bytes: u64,
+    count: u64,
+    errors: u64,
+    json: bool,
+) {
+    if json {
+        let output = ExecutedOutput {
+            targets: executed,
+            summary: ExecutedSummary {
+                freed_bytes,
+                count,
+                errors,
+            },
+        };
+        match serde_json::to_string_pretty(&output) {
+            Ok(s) => println!("{s}"),
+            Err(err) => eprintln!("aikill: failed to serialize executed run: {err}"),
+        }
+        return;
+    }
+    for item in &executed {
+        match &item.error {
+            None if item.deleted => println!("deleted {}", item.target.path.display()),
+            None => println!("skipped {} (protected)", item.target.path.display()),
+            Some(err) => println!("failed {}: {err}", item.target.path.display()),
+        }
+    }
+    println!(
+        "\n{count} deleted, {} freed, {errors} error(s)",
+        format_bytes(freed_bytes)
+    );
+}
+
+fn restore_list_items(index: &trash::TrashIndex) -> Vec<RestoreListItem> {
+    let now = OffsetDateTime::now_utc();
+    index
+        .items
+        .iter()
+        .map(|item| RestoreListItem {
+            id: item.id.clone(),
+            original_path: item.original_path.clone(),
+            trashed_at: item.trashed_at.clone(),
+            size_bytes: item.size_bytes,
+            days_remaining: item.days_remaining(now),
+        })
+        .collect()
+}
+
+fn print_restore_list(index: &trash::TrashIndex, json: bool) {
+    let items = restore_list_items(index);
+    if json {
+        match serde_json::to_string_pretty(&items) {
+            Ok(s) => println!("{s}"),
+            Err(err) => eprintln!("aikill: failed to serialize trash list: {err}"),
+        }
+        return;
+    }
+    if items.is_empty() {
+        println!("aikill: trash is empty.");
+        return;
+    }
+    for item in items {
+        println!(
+            "{:<10} {:>10}  {}d left  {}",
+            item.id,
+            format_bytes(item.size_bytes),
+            item.days_remaining,
+            item.original_path.display()
+        );
+    }
+}
+
+fn print_restore_plan(index: &trash::TrashIndex, ids: &[String], json: bool) {
+    let found: Vec<&trash::TrashItem> = ids
+        .iter()
+        .filter_map(|id| index.items.iter().find(|item| &item.id == id))
+        .collect();
+    if json {
+        match serde_json::to_string_pretty(&found) {
+            Ok(s) => println!("{s}"),
+            Err(err) => eprintln!("aikill: failed to serialize restore plan: {err}"),
+        }
+        return;
+    }
+    if found.is_empty() {
+        println!("aikill: no matching trash item(s) found.");
+        return;
+    }
+    for item in &found {
+        println!(
+            "would restore {} -> {}",
+            item.id,
+            item.original_path.display()
+        );
+    }
+    println!(
+        "\n{} item(s) (dry run — pass --yes to execute)",
+        found.len()
+    );
+}
+
+fn print_restore_results(results: &[RestoreResult], json: bool) {
+    if json {
+        match serde_json::to_string_pretty(results) {
+            Ok(s) => println!("{s}"),
+            Err(err) => eprintln!("aikill: failed to serialize restore results: {err}"),
+        }
+        return;
+    }
+    for result in results {
+        match (&result.restored_to, &result.error) {
+            (Some(path), _) => println!("restored {} -> {}", result.id, path.display()),
+            (None, Some(err)) => println!("failed to restore {}: {err}", result.id),
+            (None, None) => unreachable!("a restore result always has a path or an error"),
+        }
+    }
+}
+
+fn debug_lower(value: &impl std::fmt::Debug) -> String {
+    format!("{value:?}").to_lowercase()
+}
+
+fn format_bytes(bytes: u64) -> String {
+    const UNITS: &[&str] = &["B", "KB", "MB", "GB", "TB"];
+    let mut size = bytes as f64;
+    let mut unit = 0;
+    while size >= 1024.0 && unit < UNITS.len() - 1 {
+        size /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{size:.1} {}", UNITS[unit])
     }
 }
 
@@ -60,4 +623,126 @@ fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aikill_core::{Kind, OrphanStatus};
+
+    fn fixture_target(agent: AgentId, risk: Risk, last_used: SystemTime) -> Target {
+        Target::new(
+            agent,
+            PathBuf::from("/tmp/does-not-exist"),
+            Kind::Cache,
+            1024,
+            1,
+            last_used,
+            risk,
+            OrphanStatus::NotApplicable,
+            "test fixture",
+        )
+    }
+
+    #[test]
+    fn is_headless_true_for_any_trigger_flag() {
+        let mut opts = ScanOpts::default();
+        assert!(!is_headless(&opts));
+
+        opts.safe = true;
+        assert!(is_headless(&opts));
+    }
+
+    #[test]
+    fn is_headless_false_for_config_alone() {
+        let opts = ScanOpts {
+            config: Some(PathBuf::from("/tmp/fixture-config.toml")),
+            ..ScanOpts::default()
+        };
+        assert!(!is_headless(&opts));
+    }
+
+    #[test]
+    fn parse_older_than_accepts_days_weeks_years() {
+        assert_eq!(
+            parse_older_than("30d").unwrap(),
+            Duration::from_secs(30 * 86_400)
+        );
+        assert_eq!(
+            parse_older_than("4w").unwrap(),
+            Duration::from_secs(4 * 7 * 86_400)
+        );
+        assert_eq!(
+            parse_older_than("1y").unwrap(),
+            Duration::from_secs(365 * 86_400)
+        );
+    }
+
+    #[test]
+    fn parse_older_than_rejects_unknown_units_and_garbage() {
+        assert!(parse_older_than("30h").is_err());
+        assert!(parse_older_than("30m").is_err());
+        assert!(parse_older_than("abc").is_err());
+        assert!(parse_older_than("").is_err());
+    }
+
+    #[test]
+    fn parse_agent_id_accepts_known_agents_and_rejects_unknown() {
+        assert_eq!(parse_agent_id("claude"), Ok(AgentId::Claude));
+        assert!(parse_agent_id("not-a-real-agent").is_err());
+    }
+
+    #[test]
+    fn filter_targets_by_safe_only_keeps_safe_risk() {
+        let now = SystemTime::now();
+        let targets = vec![
+            fixture_target(AgentId::Claude, Risk::Safe, now),
+            fixture_target(AgentId::Claude, Risk::Review, now),
+        ];
+        let opts = ScanOpts {
+            safe: true,
+            ..ScanOpts::default()
+        };
+        let filtered = filter_targets(targets, &opts, None, now);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].risk, Risk::Safe);
+    }
+
+    #[test]
+    fn filter_targets_by_older_than_excludes_recently_used() {
+        let now = SystemTime::now();
+        let old = now - Duration::from_secs(40 * 86_400);
+        let recent = now - Duration::from_secs(86_400);
+        let targets = vec![
+            fixture_target(AgentId::Claude, Risk::Safe, old),
+            fixture_target(AgentId::Claude, Risk::Safe, recent),
+        ];
+        let opts = ScanOpts::default();
+        let filtered = filter_targets(targets, &opts, Some(Duration::from_secs(30 * 86_400)), now);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].last_used, old);
+    }
+
+    #[test]
+    fn filter_targets_by_agent_restricts_to_listed_agents() {
+        let now = SystemTime::now();
+        let targets = vec![
+            fixture_target(AgentId::Claude, Risk::Safe, now),
+            fixture_target(AgentId::Codex, Risk::Safe, now),
+        ];
+        let opts = ScanOpts {
+            agent: vec![AgentId::Codex],
+            ..ScanOpts::default()
+        };
+        let filtered = filter_targets(targets, &opts, None, now);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].agent, AgentId::Codex);
+    }
+
+    #[test]
+    fn format_bytes_scales_units() {
+        assert_eq!(format_bytes(512), "512 B");
+        assert_eq!(format_bytes(2048), "2.0 KB");
+        assert_eq!(format_bytes(5 * 1024 * 1024), "5.0 MB");
+    }
 }
