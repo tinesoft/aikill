@@ -1,13 +1,33 @@
 //! Per-agent scanning: the `AgentAdapter` trait, its reference implementations, and the
 //! multi-threaded orchestration that streams their combined results back to the caller.
 
+mod aider;
+mod amp;
 mod claude;
+mod codex;
+mod continue_agent;
 mod cursor;
+mod devin;
+mod factory_droid;
+mod gemini;
+mod junie;
 mod opencode;
+mod qwen;
+mod rovodev;
 
+pub use aider::AiderAdapter;
+pub use amp::AmpAdapter;
 pub use claude::ClaudeAdapter;
+pub use codex::CodexAdapter;
+pub use continue_agent::ContinueAdapter;
 pub use cursor::CursorAdapter;
+pub use devin::DevinAdapter;
+pub use factory_droid::FactoryDroidAdapter;
+pub use gemini::GeminiAdapter;
+pub use junie::JunieAdapter;
 pub use opencode::OpencodeAdapter;
+pub use qwen::QwenAdapter;
+pub use rovodev::RovodevAdapter;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
