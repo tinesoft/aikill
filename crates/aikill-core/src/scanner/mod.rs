@@ -4,8 +4,10 @@
 mod aider;
 mod amp;
 mod claude;
+mod cline;
 mod codex;
 mod continue_agent;
+mod copilot;
 mod cursor;
 mod devin;
 mod factory_droid;
@@ -14,12 +16,16 @@ mod junie;
 mod opencode;
 mod qwen;
 mod rovodev;
+mod trae;
+mod windsurf;
 
 pub use aider::AiderAdapter;
 pub use amp::AmpAdapter;
 pub use claude::ClaudeAdapter;
+pub use cline::ClineAdapter;
 pub use codex::CodexAdapter;
 pub use continue_agent::ContinueAdapter;
+pub use copilot::CopilotAdapter;
 pub use cursor::CursorAdapter;
 pub use devin::DevinAdapter;
 pub use factory_droid::FactoryDroidAdapter;
@@ -28,6 +34,8 @@ pub use junie::JunieAdapter;
 pub use opencode::OpencodeAdapter;
 pub use qwen::QwenAdapter;
 pub use rovodev::RovodevAdapter;
+pub use trae::TraeAdapter;
+pub use windsurf::WindsurfAdapter;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -192,6 +200,39 @@ fn emit_file(
     let _ = tx.send(target);
 }
 
+/// `workspace.json`'s `folder` (or `configuration`) key holds a `file://`/`vscode-remote://` URI
+/// to the project a VS-Code-fork's `workspaceStorage/<hash>/` directory belongs to. Shared by
+/// every VS-Code-fork adapter (Cursor, Copilot, Windsurf, Trae) — the mechanism is identical
+/// across forks, only the base directory differs.
+fn workspace_orphan_status(workspace_storage_dir: &Path) -> OrphanStatus {
+    let workspace_json = workspace_storage_dir.join("workspace.json");
+    let Ok(bytes) = std::fs::read(&workspace_json) else {
+        return OrphanStatus::Unknown;
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return OrphanStatus::Unknown;
+    };
+    let uri = value
+        .get("folder")
+        .or_else(|| value.get("configuration"))
+        .and_then(|v| v.as_str());
+    let Some(uri) = uri else {
+        return OrphanStatus::Unknown;
+    };
+    let Some(raw_path) = uri.strip_prefix("file://") else {
+        // vscode-remote:// or another non-local scheme — can't stat() it.
+        return OrphanStatus::Unknown;
+    };
+    let path = percent_decode(raw_path);
+    if Path::new(&path).exists() {
+        OrphanStatus::NotOrphaned
+    } else {
+        OrphanStatus::Orphaned {
+            confidence: crate::model::Confidence::Confirmed,
+        }
+    }
+}
+
 /// Minimal `%XX` percent-decoder for `file://` URIs found in VS-Code-fork `workspace.json` files
 /// — avoids pulling in a whole URL-parsing crate for one field.
 fn percent_decode(s: &str) -> String {
@@ -215,6 +256,12 @@ fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workspace_orphan_status_unknown_without_workspace_json() {
+        let dir = std::env::temp_dir().join("aikill-workspace-test-missing");
+        assert_eq!(workspace_orphan_status(&dir), OrphanStatus::Unknown);
+    }
 
     #[test]
     fn percent_decode_handles_spaces_and_plain_text() {

@@ -10,7 +10,7 @@ use std::sync::mpsc::Sender;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::model::{AgentId, Kind, OrphanStatus, Risk, Target};
-use crate::scanner::{emit_dir, emit_file, percent_decode, AgentAdapter, ScanError};
+use crate::scanner::{emit_dir, emit_file, workspace_orphan_status, AgentAdapter, ScanError};
 
 pub struct CursorAdapter;
 
@@ -174,47 +174,5 @@ fn chat_db_note(state_db: &Path) -> String {
     }) {
         Ok(count) => format!("Cursor chat/composer history ({count} stored entries)"),
         Err(_) => default_note,
-    }
-}
-
-/// `workspace.json`'s `folder` (or `configuration`) key holds a `file://`/`vscode-remote://` URI
-/// to the project this workspace-storage directory belongs to.
-fn workspace_orphan_status(workspace_storage_dir: &Path) -> OrphanStatus {
-    let workspace_json = workspace_storage_dir.join("workspace.json");
-    let Ok(bytes) = std::fs::read(&workspace_json) else {
-        return OrphanStatus::Unknown;
-    };
-    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
-        return OrphanStatus::Unknown;
-    };
-    let uri = value
-        .get("folder")
-        .or_else(|| value.get("configuration"))
-        .and_then(|v| v.as_str());
-    let Some(uri) = uri else {
-        return OrphanStatus::Unknown;
-    };
-    let Some(raw_path) = uri.strip_prefix("file://") else {
-        // vscode-remote:// or another non-local scheme — can't stat() it.
-        return OrphanStatus::Unknown;
-    };
-    let path = percent_decode(raw_path);
-    if Path::new(&path).exists() {
-        OrphanStatus::NotOrphaned
-    } else {
-        OrphanStatus::Orphaned {
-            confidence: crate::model::Confidence::Confirmed,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn workspace_orphan_status_unknown_without_workspace_json() {
-        let dir = std::env::temp_dir().join("aikill-cursor-test-missing");
-        assert_eq!(workspace_orphan_status(&dir), OrphanStatus::Unknown);
     }
 }
