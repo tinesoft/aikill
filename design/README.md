@@ -147,7 +147,10 @@ Three regions: a 34-cell left sidebar `Agents`; top-right list (`≈56 %` of bod
 
 - **Sidebar row** = 2 lines per agent: line 1 = chip + agent display name + right-aligned `N paths` (`faint`);
   line 2 = 14-cell size bar (`accent`) + right-aligned total size (`fg` bold). Selected agent gets `sel`
-  background across both lines with `▌` markers.
+  background across both lines with `▌` markers. Unlike Triage, this sidebar lists **every** agent
+  (not found-only) since it's a scoping list, not a results grid — with 20 agents it can exceed the
+  sidebar's height, in which case it clips to whatever fits and a trailing `+ N more` (`faint`) line
+  replaces the rest; agent-selection navigation is bounded to the same visible set.
 - **List row**: `[✓]`/`[ ]`, kind glyph, path, age, right-aligned size, and a risk dot at the far right
   (`●` good / `◐` warn / `★` info).
 - **Detail**: path in `info` bold, then label/value rows (`kind`, `size`, `last used`, `verdict`) with labels at
@@ -180,12 +183,24 @@ bar, and right-aligned size; buckets ≥ 3 months use `warn`).
 
 ### 5. Triage cards
 
-Two rows of four bordered cards (each `floor((w-2)/4)` wide, 11 tall), one per agent:
-chip (row +1), display name (row +3, bold), size in the agent color + `· N paths` (row +5), a marked-share bar
-(row +6, `bad` when anything is marked else `border`), `last used … ago` (`dim`, row +7),
-`⌫ N marked` (`bad` bold) or `nothing marked` (`faint`) on row +8. The selected card gets an `accent` border and a
-`panel` fill. Below the grid, a full-width block `<Agent> · what aikill found` lists that agent's paths
-(checkbox, kind glyph, path, note, age, size, risk dot).
+One bordered card per agent (each `floor((w-2)/4)` wide, 11 tall) in a 4-wide grid, **only for agents
+that found ≥1 target** — an agent with nothing on this machine gets no card, not an empty one. With
+20 possible agents this grid can now exceed its original fixed 2 rows; the visible window stays
+capped at 2 rows and the rest scrolls behind it (`←`/`→` move the card selection and auto-scroll to
+keep it visible, same keys as the original 8-agent design — no new keybinding). When the grid holds
+more than 2 rows, a thin scrollbar appears on the grid's right edge (`▲`/`▼` end caps, an `accent`
+thumb sized/positioned by scroll offset over a `border` track) — this is the affordance, chosen over
+a partial-row peek-and-fade or a text row-counter after prototyping all three (see the wayfinder
+ticket "Chip colors + Triage layout for 20 agents" for the other two). The detail strip below the
+grid **stays pinned at its original height and position** (as if exactly 2 rows were always present)
+regardless of how many rows exist above it — it never shrinks to make room.
+
+Card contents, unchanged: chip (row +1), display name (row +3, bold), size in the agent color +
+`· N paths` (row +5), a marked-share bar (row +6, `bad` when anything is marked else `border`),
+`last used … ago` (`dim`, row +7), `⌫ N marked` (`bad` bold) or `nothing marked` (`faint`) on row +8.
+The selected card gets an `accent` border and a `panel` fill. Below the grid, the fixed-height detail
+strip is a full-width block `<Agent> · what aikill found` listing that agent's paths (checkbox, kind
+glyph, path, note, age, size, risk dot).
 
 ---
 
@@ -316,6 +331,24 @@ Agent chip colors — `[foreground, background]`, dark then light:
 | aider | `#90d890` on `#123a1d` | `#2f8a3f` on `#d4eed9` |
 | continue | `#e8a6c5` on `#3d1b2d` | `#9c3a68` on `#f4d9e6` |
 | windsurf | `#a9b6c8` on `#242a33` | `#4a5666` on `#dfe4ea` |
+| amp | `#cbe892` on `#334314` | `#6b8d25` on `#e8f3d3` |
+| cline | `#e592e8` on `#421443` | `#8a258d` on `#f2d3f3` |
+| zed | `#9296e8` on `#141643` | `#252b8d` on `#d3d4f3` |
+| goose | `#e89297` on `#431417` | `#8d252c` on `#f3d3d5` |
+| opencode | `#92dce8` on `#143d43` | `#257f8d` on `#d3eff3` |
+| junie | `#92e8b2` on `#144325` | `#258d4c` on `#d3f3df` |
+| devin | `#e8e892` on `#434314` | `#8d8d25` on `#f3f3d3` |
+| droid | `#aee892` on `#234314` | `#488d25` on `#def3d3` |
+| rovodev | `#cd92e8` on `#341443` | `#6c258d` on `#e9d3f3` |
+| kilocode | `#e892d2` on `#431437` | `#8d2573` on `#f3d3eb` |
+| qwen | `#a192e8` on `#1c1443` | `#38258d` on `#d8d3f3` |
+| trae | `#92a9e8` on `#142043` | `#25418d` on `#d3dbf3` |
+
+The 8 original hues were picked by eye; the 12 new ones were generated to maximize pairwise hue
+spacing against the fixed 7 saturated originals (windsurf's desaturated blue-gray is a deliberate
+one-off outlier — see the Triage section below — and stays out of the spacing pool), holding
+lightness/saturation within the same range the originals occupy (~70-80% dark-fg lightness, one
+saturated hue per agent). None of the 12 new chips repeat windsurf's desaturated treatment.
 
 Chips are always rendered as ` agent ` (one leading and trailing space) in bold.
 

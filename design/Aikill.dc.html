@@ -53,8 +53,21 @@ const AGENTS = {
   aider:    {name:'Aider',          d:['#90d890','#123a1d'], l:['#2f8a3f','#d4eed9']},
   continue: {name:'Continue',       d:['#e8a6c5','#3d1b2d'], l:['#9c3a68','#f4d9e6']},
   windsurf: {name:'Windsurf',       d:['#a9b6c8','#242a33'], l:['#4a5666','#dfe4ea']},
+  amp:      {name:'Amp',            d:['#cbe892','#334314'], l:['#6b8d25','#e8f3d3']},
+  cline:    {name:'Cline',          d:['#e592e8','#421443'], l:['#8a258d','#f2d3f3']},
+  zed:      {name:'Zed',            d:['#9296e8','#141643'], l:['#252b8d','#d3d4f3']},
+  goose:    {name:'Goose',          d:['#e89297','#431417'], l:['#8d252c','#f3d3d5']},
+  opencode: {name:'opencode',       d:['#92dce8','#143d43'], l:['#257f8d','#d3eff3']},
+  junie:    {name:'Junie',          d:['#92e8b2','#144325'], l:['#258d4c','#d3f3df']},
+  devin:    {name:'Devin',          d:['#e8e892','#434314'], l:['#8d8d25','#f3f3d3']},
+  droid:    {name:'Factory Droid',  d:['#aee892','#234314'], l:['#488d25','#def3d3']},
+  rovodev:  {name:'RovoDev',        d:['#cd92e8','#341443'], l:['#6c258d','#e9d3f3']},
+  kilocode: {name:'Kilo Code',      d:['#e892d2','#431437'], l:['#8d2573','#f3d3eb']},
+  qwen:     {name:'Qwen Code',      d:['#a192e8','#1c1443'], l:['#38258d','#d8d3f3']},
+  trae:     {name:'Trae',           d:['#92a9e8','#142043'], l:['#25418d','#d3dbf3']},
 };
-const AGENT_ORDER = ['claude','codex','copilot','cursor','gemini','aider','continue','windsurf'];
+const AGENT_ORDER = ['claude','codex','copilot','cursor','gemini','aider','continue','windsurf',
+  'amp','cline','zed','goose','opencode','junie','devin','droid','rovodev','kilocode','qwen','trae'];
 
 // size in MB
 const ITEMS = [
@@ -92,7 +105,7 @@ class Component extends DCLogic {
       theme: props.theme || 'dark',
       accent: props.accent || 'indigo',
       view: Number(props.startView || 1),
-      sel: 0, agentSel: 0, treeSel: 1, cardSel: 0, scroll: 0,
+      sel: 0, agentSel: 0, treeSel: 1, cardSel: 0, cardScroll: 0, scroll: 0,
       marked: {i02:true, i06:true, i08:true, i11:true, i14:true, i18:true},
       sort: 'size', sortDir: 'desc', flt:'', fltOn:false, popup:null, delLines:[], delDone:false,
       scanPct: 100,
@@ -345,8 +358,12 @@ class Component extends DCLogic {
     const sw=34;
     this.box(r.x,r.y,sw,r.h,'Agents',C('border'),{titleFg:C('fg')});
     const ags=this.byAgent(); const maxA=Math.max.apply(null,ags.map(a=>a.size));
+    // clipped to whatever fits above the footer — 20 agents can exceed the
+    // sidebar's height, unlike the original 8-agent design (see wayfinder
+    // ticket "Chip colors + Triage layout for 20 agents")
+    const maxVisible=this.sidebarMaxVisible();
     let y=r.y+2;
-    ags.forEach((a,i)=>{
+    ags.slice(0,maxVisible).forEach((a,i)=>{
       const sel=i===this.state.agentSel;
       if(sel){ this.fill(r.x+1,y,sw-2,2,C('sel')); this.put(r.x+1,y,'▌',C('accent'),C('sel')); this.put(r.x+1,y+1,'▌',C('accent'),C('sel')); }
       const bg=sel?C('sel'):null;
@@ -361,6 +378,7 @@ class Component extends DCLogic {
       this.reg(r.x+1,y,sw-2,2,()=>this.setState({agentSel:i,sel:0}));
       y+=2;
     });
+    if(ags.length>maxVisible) this.text(r.x+3,y,'+ '+(ags.length-maxVisible)+' more',C('faint'));
     this.text(r.x+3,r.y+r.h-2,'[enter] focus agent   [x] kill all safe',C('faint'));
     // items for agent
     const ag=ags[this.state.agentSel];
@@ -537,12 +555,23 @@ class Component extends DCLogic {
   }
 
   // ---- view 5: triage cards ----
+  // Only agents with >=1 target get a card (fixed 2-row visible window; more
+  // found agents scroll behind it via ↑/↓, signalled by an edge scrollbar —
+  // see wayfinder ticket "Chip colors + Triage layout for 20 agents"). The
+  // detail strip below always stays pinned to the 2-row height, never shrinks.
+  foundAgents(){ return this.byAgent().filter(a=>a.n>0); }
+  sidebarMaxVisible(){ return Math.max(1,Math.floor((34-6)/2)); }
   drawCards(r){
     const C=k=>this.C(k);
-    const ags=this.byAgent();
-    const cw=Math.floor((r.w-2)/4), ch=11;
-    ags.forEach((a,i)=>{
-      const col=i%4, row=Math.floor(i/4);
+    const ags=this.foundAgents();
+    const cw=Math.floor((r.w-2)/4), ch=11, visibleRows=2;
+    const totalRows=Math.max(1,Math.ceil(ags.length/4));
+    const maxScroll=Math.max(0,totalRows-visibleRows);
+    const scroll=Math.min(this.state.cardScroll,maxScroll);
+    const firstIdx=scroll*4, lastIdx=Math.min(ags.length,firstIdx+visibleRows*4);
+    for(let i=firstIdx;i<lastIdx;i++){
+      const a=ags[i];
+      const col=i%4, row=Math.floor(i/4)-scroll;
       const x=r.x+col*cw, y=r.y+row*ch;
       const sel=i===this.state.cardSel;
       const [afg,abg]=this.agentCol(a.key);
@@ -561,9 +590,17 @@ class Component extends DCLogic {
       this.text(x+2,y+7,'last used '+this.age(its.reduce((m,t)=>Math.min(m,t.days),9999))+' ago',C('dim'),bg);
       this.text(x+2,y+8,mk?('⌫ '+mk+' marked'):'nothing marked',mk?C('bad'):C('faint'),bg,!!mk);
       this.reg(x,y,cw-1,ch-1,()=>this.setState({cardSel:i}));
-    });
-    // detail strip under the grid
-    const dy=r.y+ch*2, dh=r.h-ch*2;
+    }
+    if(totalRows>visibleRows){
+      const trackH=visibleRows*ch-2, ex=r.x+r.w-1;
+      this.put(ex,r.y,'▲',scroll>0?C('accent'):C('border'));
+      const thumbH=Math.max(1,Math.round(trackH*visibleRows/totalRows));
+      const thumbY=r.y+1+Math.round((trackH-thumbH)*(maxScroll?scroll/maxScroll:0));
+      for(let ty=r.y+1;ty<r.y+1+trackH;ty++) this.put(ex,ty,'│',ty>=thumbY&&ty<thumbY+thumbH?C('accent'):C('border'));
+      this.put(ex,r.y+1+trackH,'▼',scroll<maxScroll?C('accent'):C('border'));
+    }
+    // detail strip under the grid — fixed at the 2-row height regardless of totalRows
+    const dy=r.y+ch*visibleRows, dh=r.h-ch*visibleRows;
     const ag=ags[this.state.cardSel];
     const items=ITEMS.filter(i=>i.agent===ag.key);
     this.box(r.x,dy,r.w,dh,ag.name+' · what aikill found',C('accent'),{titleFg:C('accent'),bold:true});
@@ -698,19 +735,31 @@ class Component extends DCLogic {
     if(k==='ArrowDown'||k==='j'){ stop(); this.setState({sel:Math.min(len-1,st.sel+1)}); return; }
     if(k==='ArrowUp'||k==='k'){ stop(); this.setState({sel:Math.max(0,st.sel-1)}); return; }
     if(st.view===2){
-      if(k==='ArrowRight'||k==='l'){ stop(); this.setState({agentSel:Math.min(7,st.agentSel+1),sel:0}); return; }
+      const maxA=Math.min(this.sidebarMaxVisible(),AGENT_ORDER.length)-1;
+      if(k==='ArrowRight'||k==='l'){ stop(); this.setState({agentSel:Math.min(maxA,st.agentSel+1),sel:0}); return; }
       if(k==='ArrowLeft'||k==='h'){ stop(); this.setState({agentSel:Math.max(0,st.agentSel-1),sel:0}); return; }
     }
     if(st.view===5){
-      if(k==='ArrowRight'||k==='l'){ stop(); this.setState({cardSel:Math.min(7,st.cardSel+1),sel:0}); return; }
-      if(k==='ArrowLeft'||k==='h'){ stop(); this.setState({cardSel:Math.max(0,st.cardSel-1),sel:0}); return; }
+      const found=this.foundAgents(), lastI=found.length-1;
+      if(k==='ArrowRight'||k==='l'){
+        stop();
+        const cardSel=Math.min(lastI,st.cardSel+1);
+        const row=Math.floor(cardSel/4), cardScroll=row<st.cardScroll?row:Math.max(st.cardScroll,row-1);
+        this.setState({cardSel,cardScroll,sel:0}); return;
+      }
+      if(k==='ArrowLeft'||k==='h'){
+        stop();
+        const cardSel=Math.max(0,st.cardSel-1);
+        const row=Math.floor(cardSel/4), cardScroll=row<st.cardScroll?row:Math.max(st.cardScroll,row-1);
+        this.setState({cardSel,cardScroll,sel:0}); return;
+      }
     }
   }
   currentListLen(){
     const st=this.state;
     if(st.view===1) return this.list().length;
     if(st.view===2) return ITEMS.filter(i=>i.agent===AGENT_ORDER[st.agentSel]).length;
-    if(st.view===5) return ITEMS.filter(i=>i.agent===AGENT_ORDER[st.cardSel]).length;
+    if(st.view===5){ const found=this.foundAgents(); const a=found[st.cardSel]; return a?ITEMS.filter(i=>i.agent===a.key).length:0; }
     return ITEMS.length;
   }
   currentItem(){
