@@ -5,13 +5,13 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The AI coding agent a `Target` belongs to.
 ///
 /// The original 8 (from `design/README.md`'s `AgentId` enum) plus the 12 added when the map's
 /// agent scope expanded to spec-kit's curated list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AgentId {
     Claude,
@@ -70,7 +70,7 @@ impl std::fmt::Display for AgentId {
 }
 
 /// What kind of state a `Target` represents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Sessions,

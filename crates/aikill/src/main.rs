@@ -8,6 +8,12 @@ use clap::Parser;
 #[allow(dead_code)]
 mod config;
 
+// Not wired into `main()` yet — calling the Retention Sweep and the `restore` subcommand land in
+// [CLI headless surface: implement flags & restore subcommand](../../../.scratch/aikill/issues/37-cli-headless-execution.md)
+// and [Model layer: AppState + event loop skeleton](../../../.scratch/aikill/issues/38-model-layer-appstate.md).
+#[allow(dead_code)]
+mod trash;
+
 /// Scan, size, triage, and safely delete leftover state from AI coding agents.
 #[derive(Parser)]
 #[command(name = "aikill", version, about)]
