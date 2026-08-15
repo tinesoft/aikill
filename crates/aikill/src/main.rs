@@ -2,6 +2,12 @@ use std::path::PathBuf;
 
 use clap::Parser;
 
+// Not wired into `main()` yet — the `--config` flag and `t`/`T` toggle wiring land in
+// [CLI headless surface: implement flags & restore subcommand](../../../.scratch/aikill/issues/37-cli-headless-execution.md)
+// and [Model layer: AppState + event loop skeleton](../../../.scratch/aikill/issues/38-model-layer-appstate.md).
+#[allow(dead_code)]
+mod config;
+
 /// Scan, size, triage, and safely delete leftover state from AI coding agents.
 #[derive(Parser)]
 #[command(name = "aikill", version, about)]
