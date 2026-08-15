@@ -280,6 +280,23 @@ reference adapter's pattern. Substantial fog remains beyond these three (see Not
 below): ratatui screens, testing strategy, docs, and the 20-agent chip-color/layout pass haven't
 graduated into tickets yet.
 
+- [Scanner adapters: remaining filesystem-walk agents](issues/30-scanner-adapters-filesystem-batch.md)
+  — 10 more `AgentAdapter`s (Codex, Gemini CLI, Aider, Continue, Amp, RovoDev, Devin, Junie,
+  Factory Droid, Qwen) as mechanical ports of the trait pattern, none scanning project-local
+  paths (Project Scan Root's job, still fog). Devin's `looks_like_devin_config` implements the
+  content-sniffing ownership check; three agents (Codex/RovoDev/Factory Droid) aggregate
+  undocumented-scheme session dirs into one `Unknown`-orphan target rather than splitting
+  per-project. Devin has a real scanning gap (session storage format is wholly undocumented, so
+  nothing is scanned there at all) — the one adapter in this batch that isn't just an
+  orphan-detection gap. Verified end-to-end against this dev machine's real JetBrains/Junie
+  install (4 IntelliJ versions, ~1.05 GB reclaimable plugin caches found); the other 9 agents
+  aren't installed here, so they rely on their research tickets' fidelity, not a live check.
+  `cargo build/test/clippy -D warnings/fmt --check` and the full Nx workspace all pass (15 unit
+  tests). Nothing committed — left for the user to review. [Scanner adapters: remaining VS-Code-
+  fork SQLite agents](issues/31-scanner-adapters-vscode-sqlite-batch.md) and [Scanner adapters:
+  remaining agent-owned SQLite agents](issues/32-scanner-adapters-agent-sqlite-batch.md) are now
+  the frontier.
+
 ## Not yet specified
 
 - **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — the
