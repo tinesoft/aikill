@@ -336,6 +336,12 @@ graduated into tickets yet.
   scan](issues/33-wire-all-adapters-into-cli.md): `reference_adapters()` still only returns the
   original 3 proof-of-concept adapters, and extending it to the full 20 wasn't specifiable until
   every adapter existed.
+- [Wire all 20 scanner adapters into the CLI scan](issues/33-wire-all-adapters-into-cli.md) —
+  new `all_adapters()` alongside `reference_adapters()` (kept intact for docs/tests), listing all
+  20 in `AgentId`'s declared order; `run_json_scan()` now calls it. Verified end-to-end: `aikill
+  --json` on this dev machine returns 429 targets across the 6 installed agents (Claude, Copilot,
+  Cursor, Junie, Windsurf, Zed), zero scan errors. The scanner side of this map's Destination is
+  now feature-complete for all 20 agents; the frontier moves to the ratatui/model-layer fog below.
 
 ## Not yet specified
 
