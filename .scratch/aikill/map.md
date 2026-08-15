@@ -431,23 +431,173 @@ graduated into tickets yet.
   green. Nothing committed — left for the user to review. This was the map's last "carries
   execution" gap — see Not yet specified below for what's left before the Destination is reached.
 
+The "ratatui screen implementation" fog graduated after a grilling session settled the batching
+question: shared chrome first, then per-screen. [Shared chrome + Splash + Scanner reference
+screen](issues/39-ratatui-chrome-splash-scanner.md) bundles the header/key-hint-row/status-bar
+chrome, the Splash and Scanner (recommended default) views, all 4 modals (Confirm/Deleting/Help/
+Quit), and the mouse hit-test registry mechanism — the reference every later screen ticket draws
+against, mirroring how the scanner-adapter fog graduated (trait + 3 reference adapters, then
+batched follow-ups). The remaining 3 views are ticketed by shared-`AppState`-selection-family,
+blocked on the reference ticket but not chained to each other: [Path tree](issues/40-ratatui-path-tree.md)
+(shares Scanner's flat-list `move_selection` pattern), [Agent split](issues/41-ratatui-agent-split.md)
+and [Triage](issues/42-ratatui-triage.md) (both share `move_agent_selection`, built in that order so
+Triage can reuse Agent split's conventions), and [Overview](issues/43-ratatui-overview.md) last
+(no selection at all, purely presentational). The session also decided: screen tickets defer
+`TestBackend` snapshot testing to the "Testing strategy" fog rather than each deciding their own
+approach (verify via real pty runs instead, matching ticket 38's precedent).
+- [Shared chrome + Splash + Scanner reference screen](issues/39-ratatui-chrome-splash-scanner.md)
+  — built `crates/aikill/src/theme.rs` (Design Tokens as `Color::Rgb`, `COLORTERM`-gated ANSI-16
+  fallback) and `crates/aikill/src/ui/{mod,chrome,hittest,splash,scanner,modals}.rs`, replacing
+  `main.rs`'s placeholder event loop. Hit-testing is data (`HitAction` enum), not per-frame
+  closures — simpler than the mock's `reg(x,y,w,h,cb)` under the borrow checker. Small, noted
+  `AppState` amendments: `select_list_index` (mouse needs an absolute setter), `scan.elapsed` +
+  `home()` (header's elapsed-time summary), `Modal::Deleting` gained `freed_bytes`/
+  `deleted_count`/`error_count` (Deleting modal's completion footer). `[b]` tar-backup renders as
+  a hint only (no feature behind it — out of scope); the Deleting modal shows the final report
+  immediately rather than faking the mock's per-line animation (confirm_delete already runs
+  synchronously). Agent split/Path tree/Overview/Triage get shared chrome around a "not built yet"
+  placeholder so `1`-`5` switching is visibly wired ahead of tickets 40-43.
+  **Verified end-to-end via a real pty run** (a Python pty driver + `pyte` terminal emulator, since
+  a pty without an explicit `TIOCSWINSZ` renders nothing — noted for future tickets reaching for
+  this approach): Splash → populated Scanner against this dev machine's real installs (429 real
+  targets, 6 agents), mouse click moving the row selection precisely, `t`/`T` confirmed distinct
+  `Color::Rgb` per accent in the raw stream, and a full mark → confirm → delete → trash → restore
+  round-trip against a synthetic fixture `--root` (not real agent data, same precedent as tickets
+  37/38). Caught and fixed 3 real layout bugs the pty run exposed: splash's scan log was centering
+  each line individually instead of sharing a left edge; the Scanner detail strip's note and
+  right-aligned verdict shared one `Rect` so a long note ran into the verdict text; the status
+  bar's marked-bar/pct used fixed `x` offsets that a longer stats string ran into. All fixed via
+  proper `Layout` splits. `cargo build/test/clippy -D warnings/fmt --check` and the full Nx
+  workspace pipeline green (58 unit tests, unchanged — no `TestBackend` coverage yet, per the
+  session's own deferral). Nothing committed — left for the user to review. [Path
+  tree](issues/40-ratatui-path-tree.md), [Agent split](issues/41-ratatui-agent-split.md),
+  [Triage](issues/42-ratatui-triage.md), and [Overview](issues/43-ratatui-overview.md) are now
+  unblocked and are the frontier.
+- [Path tree](issues/40-ratatui-path-tree.md) — `crates/aikill/src/ui/path_tree.rs`: a directory
+  tree built fresh every frame from `visible_targets()` (no new `AppState` tree state; no
+  expand/collapse either — the mock always shows `▾`, never `▸`, and its own key handler never
+  toggles it). Selection deliberately stayed exactly as `move_selection`'s existing `PathTree` arm
+  already had it — flat `list_index` over the current sort order, not tree-visual order — per the
+  ticket's own "most mechanical repeat of Scanner" framing. Real finding: `Aikill.dc.html`'s `[k]`
+  add-pattern hint is decorative in the mock too (its `onKey` binds `k` to move-up on every view,
+  never to an editor) — since keyboard `k` is already the global vim-style up alias, this ticket
+  left it alone and wired the real `$EDITOR`-shelling feature (which Config schema already decided
+  should exist) to a mouse click on that row instead, via a new `main.rs::open_keep_list_editor`
+  that suspends/restores the terminal and reloads+reapplies the keep-list through 2 new `AppState`
+  methods (`config_path()`, `reload_config()`). Bulk actions `[A]`/`[N]` reuse existing
+  `mark_all_safe`/`clear_marks`; `[C]`/`[S]`/`[O]` needed 2 new `AppState` methods
+  (`mark_all_by_kind`, `mark_all_orphaned`, both mouse-clickable via new `HitAction` variants).
+  **Verified end-to-end**: real pty run against this dev machine's real installs (429 targets,
+  genuinely nested paths — no synthetic fixture needed for tree depth) confirmed indentation,
+  aggregate sizes, and that clicking `[C]` marked exactly its advertised 273 paths/6.5 GB;
+  `$EDITOR` wiring verified against a synthetic fixture with a non-interactive stand-in editor.
+  Surfaced a test-harness gotcha worth remembering for the next screen ticket: mouse click
+  coordinates are 0-based in `AppState`/`HitRegistry`, but the wire protocol (`crossterm`'s SGR
+  parsing) is 1-based — an easy off-by-one row when scripting a pty click. 62 unit tests (4 new),
+  full `cargo`/Nx pipeline green. Nothing committed — left for the user to review.
+- [Agent split](issues/41-ratatui-agent-split.md) — 34-cell `Agents` sidebar + `≈56%` per-agent
+  list + `Detail` block, per `design/README.md`'s "2. Agent split" section. Real, flagged deviation
+  from `Aikill.dc.html`: the mock hard-caps `←`/`→` navigation at whatever the sidebar's fixed grid
+  can show (agents past that are simply unreachable); since `AppState::move_agent_selection`
+  (ticket 38) already cycles the full 20-agent range with no notion of "visible" and giving it one
+  would mean threading terminal size into the state layer, the sidebar instead **scrolls its
+  window** to keep the selection visible (`+ N more` / `+ N more ↑` / `↑ N · M more ↓`), satisfying
+  the doc's "navigation is bounded to the same visible set" in spirit while keeping every agent
+  reachable. Small amendments: `AppState::targets_for_agent` private → `pub(crate)`,
+  `select_list_index` (ticket 39) made view-aware (was hardcoded to `visible_targets().len()`,
+  wrong for this view's `targets_for_agent`-backed list), new `select_agent_index` (sidebar click),
+  new `theme::agent_display_name` (ported from `Aikill.dc.html`'s name table — nothing needed the
+  friendly form before). Registered sidebar rows, list rows, and the two functional detail action
+  hints (`[space] mark`/`[d] delete`, 2 new `HitAction` variants) as clickable; `[o]`/`[i]` stay
+  decorative text, same precedent as Scanner's `[b]` hint. **Real bug caught during pty
+  verification and fixed pre-review**: `Detail` read `items.first()` instead of
+  `items.get(state.selection.list_index)`, so selecting a different row never updated the Detail
+  pane — caught by scripting a real mouse click and diffing the rendered detail against the actual
+  selection. **Verified end-to-end** via pty against this dev machine's real installs (429 targets,
+  6 populated agents): sidebar scroll-overflow exercised in both directions (real — the sidebar
+  lists all 20 agents regardless of what's found), keyboard and mouse agent-switching, empty-agent
+  handling, and a real (never-confirmed) delete-confirm modal via the `[d] delete` hit region.
+  `cargo build/test/clippy -D warnings/fmt --check` and the full Nx pipeline green; no new
+  `#[test]`s (62 unchanged), deferred to "Testing strategy" per ticket 39's precedent. Nothing
+  committed — left for the user to review. [Triage](issues/42-ratatui-triage.md) is next (built
+  after this one so it can reuse whatever agent-selection rendering conventions landed here);
+  [Overview](issues/43-ratatui-overview.md) is last.
+- [Triage](issues/42-ratatui-triage.md) — `crates/aikill/src/ui/triage.rs`: found-only card grid
+  pinned to a 22-row (2-row) window with `Layout` `Length(22)`+`Min(0)` so the detail strip below
+  never shrinks, card math (`floor((w-2)/4)` width, all 6 content rows including the mock's
+  one-color-for-the-whole-bar marked-share quirk) ported line-for-line from `Aikill.dc.html`'s
+  `drawCards()`, plus its edge scrollbar. The >2-row scroll offset is **derived, not stored** —
+  extracted to a pure `visible_row_offset` function reusing [Agent
+  split](issues/41-ratatui-agent-split.md)'s sidebar-scroll formula shape at row instead of
+  per-agent granularity (same "pin selection to the window's trailing edge" invariant,
+  intentionally not the mock's stateful minimal-movement `cardScroll`). `AppState` gained a
+  `View::Triage` arm on `move_selection`/`select_list_index`/`toggle_mark_selected` (found-only,
+  mirroring the existing `AgentSplit` arms), a `list_index` reset on `move_agent_selection`'s
+  `Triage` arm (matching `AgentSplit`'s, a small gap the ticket didn't call out), and new
+  `select_card_index` + `HitAction::SelectCardIndex`. **Real bug caught and fixed**: `poll_scan`
+  unconditionally snapped `view` back to `Scanner` on scan completion regardless of what view the
+  user had already switched to — pre-existing since ticket 38, only exposed once this ticket's own
+  pty run switched views mid-scan; now gated on `view == Splash`, matching the design doc's literal
+  "auto-transitions off the **splash**" wording, with a regression test. **Verified end-to-end** via
+  pty against this dev machine's real installs (429 targets, 6 found agents — exactly 2 rows, no
+  overflow): card switching (keyboard and a real computed-coordinate mouse click), per-card detail-
+  strip navigation and marking (status bar reclaimable total matched exactly), and the view-clobber
+  fix all confirmed live; the >2-row scroll/scrollbar path itself has no live fixture here, covered
+  instead by 4 unit tests on `visible_row_offset`. `cargo build/test/clippy -D warnings/fmt --check`
+  and the full Nx workspace pipeline green (72 unit tests, up from 62). Nothing committed — left for
+  the user to review. [Overview](issues/43-ratatui-overview.md) is now the sole remaining frontier
+  ticket, and the last one on the map.
+- [Overview](issues/43-ratatui-overview.md) — `crates/aikill/src/ui/overview.rs`: `Reclaimable`
+  hero (fixed height 11) + `By agent` filling the rest of the left column, `Biggest wins` (fixed
+  height 17) + `Staleness` filling the rest of the right, a straight `Layout` port of
+  `Aikill.dc.html`'s `drawOverview()`. Confirmed the ticket's own prediction: no new `AppState`
+  state needed, nothing to register beyond `By agent`'s rows as `HitAction::StatusBarNoop` (same
+  "clickable per spec, nothing to select" precedent as `chrome.rs`'s status bar). **Real UX gap
+  found and ported back into the design source of truth** (not left a Rust-only deviation, per this
+  map's Notes): `Aikill.dc.html`'s `drawOverview()` reused Agent split's `byAgent()` (every agent),
+  invisible in the original 8-agent demo but pure `0 paths · 0 B` noise now that only 6 of 20
+  possible agents are found on this dev machine — switched to found-only (`foundAgents()`, ticket
+  34's own helper), updated `design/README.md`'s Overview prose and `Aikill.dc.html` to match,
+  verified with the same Node syntax-check ticket 34 used. Two smaller judgment calls: the `·  ●
+  N safe ◐ N review ★ N protected` breakdown is computed for real from `state.marked` (the mock
+  hardcodes `12 safe 5 review 3 protected` as demo-fixture text); the `≥3 months → warn` staleness
+  rule uses each bucket's own identity rather than the mock's `its[0].days>=90` per-item check,
+  favoring `design/README.md`'s plain-language rule where the two disagree. The mock's `[enter]
+  mark everything older than 3 months` hint stays decorative — this ticket's own text is explicit
+  Overview has no marking beyond the shared global keys. **Verified end-to-end** via pty against
+  this dev machine's real installs (429 targets, 6 found agents): all 4 panels' aggregates matched
+  Scanner's own per-target data, found-only `By agent` confirmed showing exactly 6 rows with no
+  zero-count noise, theme toggling and marking-then-switching-back both updated the hero correctly.
+  Also fixed a decode bug in this ticket's own pty verification harness (per-chunk UTF-8 decoding
+  corrupting box-drawing characters split across a read boundary) — cosmetic-only, and very likely
+  present harmlessly in [Triage](issues/42-ratatui-triage.md)'s own transcript too, but doesn't
+  change anything that was actually verified there. `cargo build/test/clippy -D warnings/fmt
+  --check` and the full Nx workspace pipeline green (72 unit tests, unchanged — this view added no
+  new `AppState` logic to test). Nothing committed — left for the user to review.
+
+  This was the map's last ratatui screen ticket. All five main views plus splash and modals now
+  exist — the scanner, model layer, config/trash mechanics, CLI, and every screen this map's
+  Destination named are built. What's left is entirely in **Not yet specified** below.
+
 ## Not yet specified
 
-With [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) resolved,
-every piece the map's Notes called out (architecture, path detection, config/CLI surface, trash,
-release pipeline, and now the interactive model layer) has been decided *and* built. The frontier
-is empty again — the remaining gap to the Destination is entirely in the fog below, none of it
-sharp enough to ticket yet:
+Every piece of architecture, screen, and mechanic this map's Notes and Destination called out has
+now been decided and built. What remains genuinely unspecified:
 
-- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — now
-  buildable against a real `AppState`. Expected to graduate into one ticket per screen/modal (or a
-  small batched set) the next time this map is worked — not yet split because the natural
-  batching (shared chrome first vs. per-screen) hasn't been decided.
-- **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
-  tests) — sharpenable now that both [CLI headless surface](issues/37-cli-headless-execution.md)
-  and [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) exist.
+- **Testing strategy** (ratatui `TestBackend` snapshot tests across all 5 views — deferred by every
+  screen ticket since 39, now that real rendered output exists to snapshot — scanner fixtures, CLI
+  integration tests).
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
+
+Separately, not fog but worth noting: [CI/release pipeline
+build-out](issues/27-ci-release-pipeline.md) and [Provision npm publishing
+access](issues/28-provision-npm-token.md) built and provisioned a real release pipeline, but no
+ticket has verified an actual CI run, MSI compile, or npm publish end to end (no Windows+WiX, no
+live trigger — all local dry-runs so far); and every ticket since [Wire all 20 scanner adapters
+into the CLI scan](issues/33-wire-all-adapters-into-cli.md) has left its work uncommitted "for the
+user to review," so a large working tree exists outside git history. Neither is an open decision —
+both are pending user action, not something a wayfinder ticket resolves.
 
 ## Out of scope
 
