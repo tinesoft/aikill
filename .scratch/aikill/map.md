@@ -296,6 +296,24 @@ graduated into tickets yet.
   fork SQLite agents](issues/31-scanner-adapters-vscode-sqlite-batch.md) and [Scanner adapters:
   remaining agent-owned SQLite agents](issues/32-scanner-adapters-agent-sqlite-batch.md) are now
   the frontier.
+- [Scanner adapters: remaining VS-Code-fork SQLite agents](issues/31-scanner-adapters-vscode-sqlite-batch.md)
+  — 4 more `AgentAdapter`s (Copilot, Windsurf, Cline, Trae) as ports of Cursor's reference-adapter
+  shape. Copilot covers all three of its real surfaces (CLI, VS Code extension incl. Insiders,
+  JetBrains/LSP home), not just the extension. Cline covers both its VS Code extension and its
+  fully independent standalone CLI/SDK, following Junie's dual-surface precedent; its task-history
+  orphan signal comes from querying the shared `state.vscdb`, not a per-directory field. Trae is
+  deliberately the narrowest adapter — lower research confidence plus its explicit instruction not
+  to attempt orphan detection on `ModularData` (emitted as one non-orphanable blob). Extracted the
+  `workspace.json`-based orphan check (previously private to `cursor.rs`) into a shared
+  `workspace_orphan_status` helper in `scanner/mod.rs`, since this batch needed the identical
+  mechanism in three more adapters. **Verified end-to-end** on this dev machine's real Copilot +
+  Windsurf installs (Cline/Trae aren't installed here): 204 real targets, 0 scan errors, a real
+  orphan-status mix across ~90 `workspaceStorage` dirs, Copilot's 300 MB binary cache and
+  Windsurf's 296 MB browser bundle / 231 MB embedding index all found correctly. `cargo build/test/
+  clippy -D warnings/fmt --check` and the full Nx workspace all pass (19 unit tests, up from 15).
+  Nothing committed — left for the user to review. [Scanner adapters: remaining agent-owned SQLite
+  agents](issues/32-scanner-adapters-agent-sqlite-batch.md) is now the sole remaining frontier
+  ticket.
 
 ## Not yet specified
 
