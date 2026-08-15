@@ -9,6 +9,7 @@ use clap::{Args, Parser, Subcommand};
 use serde::Serialize;
 use time::OffsetDateTime;
 
+mod app;
 mod config;
 mod trash;
 
@@ -123,10 +124,7 @@ fn is_headless(opts: &ScanOpts) -> bool {
 
 fn run_scan(opts: ScanOpts, root: Option<PathBuf>) -> ExitCode {
     if !is_headless(&opts) {
-        eprintln!(
-            "aikill: interactive mode isn't implemented yet — pass headless flags (see --help) or run `aikill restore`."
-        );
-        return ExitCode::SUCCESS;
+        return run_interactive(root);
     }
 
     let older_than = match opts.older_than.as_deref().map(parse_older_than).transpose() {
@@ -224,6 +222,89 @@ fn run_scan(opts: ScanOpts, root: Option<PathBuf>) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// Interactive entry point: loads config, runs the Retention Sweep, starts the first scan, then
+/// drives [`app::AppState`] through a real terminal event loop. The loop itself is a skeleton — it
+/// renders one placeholder status line, not any of `design/README.md`'s five layouts/splash/modals
+/// (those are the ratatui screen tickets, still fog); its job is to prove `AppState`'s
+/// event-handling wiring end to end (scan streaming, key dispatch, theme/accent persistence,
+/// delete-to-trash) with a real terminal, not to be the finished UI.
+fn run_interactive(root: Option<PathBuf>) -> ExitCode {
+    let home = root.unwrap_or_else(home_dir);
+    let config_path = config::default_path(&home);
+    let config_load = config::load_or_init(&config_path);
+    if let Some(notice) = config_load.notice {
+        eprintln!("{notice}");
+    }
+
+    let index = run_retention_sweep(&home);
+    let trash_dir = trash::default_trash_dir(&home);
+    let index_path = trash::default_index_path(&home);
+
+    let mut state = app::AppState::new(
+        home,
+        config_load.config,
+        config_path,
+        index,
+        trash_dir,
+        index_path,
+    );
+    state.start_scan();
+
+    match run_event_loop(&mut state) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("aikill: {err}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run_event_loop(state: &mut app::AppState) -> io::Result<()> {
+    crossterm::terminal::enable_raw_mode()?;
+    crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)?;
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(io::stdout()))?;
+
+    let result = drive_event_loop(state, &mut terminal);
+
+    let _ = crossterm::terminal::disable_raw_mode();
+    let _ = crossterm::execute!(io::stdout(), crossterm::terminal::LeaveAlternateScreen);
+    result
+}
+
+fn drive_event_loop(
+    state: &mut app::AppState,
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
+) -> io::Result<()> {
+    while !state.should_quit {
+        state.poll_scan();
+
+        terminal.draw(|frame| {
+            let paragraph = ratatui::widgets::Paragraph::new(placeholder_status_line(state));
+            frame.render_widget(paragraph, frame.area());
+        })?;
+
+        if crossterm::event::poll(Duration::from_millis(80))? {
+            if let crossterm::event::Event::Key(key) = crossterm::event::read()? {
+                if key.kind == crossterm::event::KeyEventKind::Press {
+                    state.handle_key(key.code)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn placeholder_status_line(state: &app::AppState) -> String {
+    format!(
+        "aikill — {:?} view · {} targets · {} marked · scan {}%  (screens not implemented yet — press q to quit)",
+        state.view,
+        state.targets.len(),
+        state.marked.len(),
+        state.scan.pct
+    )
 }
 
 fn run_restore(args: RestoreArgs, root: Option<PathBuf>) -> ExitCode {
