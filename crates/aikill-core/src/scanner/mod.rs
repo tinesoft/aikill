@@ -1,0 +1,207 @@
+//! Per-agent scanning: the `AgentAdapter` trait, its reference implementations, and the
+//! multi-threaded orchestration that streams their combined results back to the caller.
+
+mod claude;
+mod cursor;
+mod opencode;
+
+pub use claude::ClaudeAdapter;
+pub use cursor::CursorAdapter;
+pub use opencode::OpencodeAdapter;
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::SystemTime;
+
+use crate::model::{AgentId, Kind, OrphanStatus, Risk, Target};
+
+/// An error raised while a single adapter scans its agent's state.
+#[derive(Debug)]
+pub struct ScanError {
+    pub message: String,
+}
+
+impl fmt::Display for ScanError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for ScanError {}
+
+impl From<std::io::Error> for ScanError {
+    fn from(err: std::io::Error) -> Self {
+        Self {
+            message: err.to_string(),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for ScanError {
+    fn from(err: rusqlite::Error) -> Self {
+        Self {
+            message: err.to_string(),
+        }
+    }
+}
+
+/// The trait every per-agent adapter implements to discover its `Target`s.
+///
+/// Reports them by pushing onto `tx` as it walks the filesystem or queries its store, rather than
+/// returning a batch `Vec<Target>` — this is what lets the scan stream results to the UI as they
+/// are found instead of waiting for the full scan to finish. `home` is the `$HOME`-equivalent base
+/// every adapter's fixed global paths hang off (overridable via the CLI's `--root`, or a fixture
+/// directory in tests) — not a free-form scan root.
+///
+/// Any agent-specific quirk (e.g. Devin's content-sniffing check to distinguish its own config
+/// from an unrelated third-party tool's file at the same path) lives inside that agent's adapter,
+/// not as a trait method — the trait itself stays uniform across every agent.
+pub trait AgentAdapter: Send + Sync {
+    fn agent_id(&self) -> AgentId;
+
+    fn scan(&self, home: &Path, tx: &Sender<Target>) -> Result<(), ScanError>;
+}
+
+/// Scans every adapter concurrently — one `std::thread::scope`d thread per adapter, no async
+/// runtime or thread pool, matching the ~20 I/O-bound-adapters shape decided for this trait.
+///
+/// Returns immediately with a `Receiver` the caller can iterate as results stream in; the
+/// receiver yields `None` once every adapter has finished. An adapter whose scan fails logs to
+/// stderr and simply contributes no further targets — one bad adapter never aborts the others.
+pub fn scan(adapters: Vec<Box<dyn AgentAdapter>>, home: PathBuf) -> Receiver<Target> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        thread::scope(|scope| {
+            for adapter in &adapters {
+                let tx = tx.clone();
+                let home = &home;
+                scope.spawn(move || {
+                    if let Err(err) = adapter.scan(home, &tx) {
+                        eprintln!("aikill: {} scan failed: {err}", adapter.agent_id());
+                    }
+                });
+            }
+        });
+    });
+    rx
+}
+
+/// The three reference adapters proving the trait against each storage-mechanism family found
+/// across the 20-agent path-detection research: a pure filesystem walk (Claude Code), a
+/// VS-Code-fork `state.vscdb` read (Cursor), and an agent-owned SQLite store (opencode). The
+/// remaining 17 agents are mechanical repeats of one of these three patterns (scanner-adapters
+/// batch tickets).
+pub fn reference_adapters() -> Vec<Box<dyn AgentAdapter>> {
+    vec![
+        Box::new(ClaudeAdapter),
+        Box::new(CursorAdapter),
+        Box::new(OpencodeAdapter),
+    ]
+}
+
+/// Aggregate size, file count, and newest mtime of every file under `path` (recursively).
+fn dir_stats(path: &Path) -> (u64, u64, SystemTime) {
+    let mut size = 0u64;
+    let mut count = 0u64;
+    let mut newest = SystemTime::UNIX_EPOCH;
+    for entry in walkdir::WalkDir::new(path)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        if let Ok(meta) = entry.metadata() {
+            size += meta.len();
+            count += 1;
+            if let Ok(modified) = meta.modified() {
+                if modified > newest {
+                    newest = modified;
+                }
+            }
+        }
+    }
+    (size, count, newest)
+}
+
+/// Size, file count (always 1), and mtime of a single file.
+fn file_stats(path: &Path) -> std::io::Result<(u64, u64, SystemTime)> {
+    let meta = std::fs::metadata(path)?;
+    let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+    Ok((meta.len(), 1, modified))
+}
+
+/// Aggregates `dir_stats(path)` into a `Target` and pushes it. Silently drops the target if the
+/// receiver has already been dropped (the consumer stopped listening — not an error).
+#[allow(clippy::too_many_arguments)]
+fn emit_dir(
+    tx: &Sender<Target>,
+    agent: AgentId,
+    path: PathBuf,
+    kind: Kind,
+    risk: Risk,
+    orphaned: OrphanStatus,
+    note: impl Into<String>,
+) {
+    let (size_bytes, file_count, last_used) = dir_stats(&path);
+    let target = Target::new(
+        agent, path, kind, size_bytes, file_count, last_used, risk, orphaned, note,
+    );
+    let _ = tx.send(target);
+}
+
+/// `emit_dir`'s single-file counterpart. No-ops if `path`'s metadata can't be read.
+#[allow(clippy::too_many_arguments)]
+fn emit_file(
+    tx: &Sender<Target>,
+    agent: AgentId,
+    path: PathBuf,
+    kind: Kind,
+    risk: Risk,
+    orphaned: OrphanStatus,
+    note: impl Into<String>,
+) {
+    let Ok((size_bytes, file_count, last_used)) = file_stats(&path) else {
+        return;
+    };
+    let target = Target::new(
+        agent, path, kind, size_bytes, file_count, last_used, risk, orphaned, note,
+    );
+    let _ = tx.send(target);
+}
+
+/// Minimal `%XX` percent-decoder for `file://` URIs found in VS-Code-fork `workspace.json` files
+/// — avoids pulling in a whole URL-parsing crate for one field.
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(byte) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_decode_handles_spaces_and_plain_text() {
+        assert_eq!(
+            percent_decode("/Users/tine/My%20Project"),
+            "/Users/tine/My Project"
+        );
+        assert_eq!(percent_decode("/plain/path"), "/plain/path");
+    }
+}

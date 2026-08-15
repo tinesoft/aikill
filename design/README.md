@@ -256,20 +256,26 @@ Target model (what the Rust scanner must produce):
 ```rust
 struct Target {
     id: String,
-    agent: AgentId,        // claude | codex | copilot | cursor | gemini | aider | continue | windsurf
+    agent: AgentId,           // claude | codex | copilot | cursor | gemini | aider | continue | windsurf |
+                               // amp | cline | zed | goose | opencode | junie | devin | droid | rovodev |
+                               // kilocode | qwen | trae
     path: PathBuf,
-    kind: Kind,            // Sessions | Cache | Logs | Config | Rules
+    kind: Kind,                // Sessions | Cache | Logs | Config | Rules
     size_bytes: u64,
     file_count: u64,
-    last_used: SystemTime, // mtime/atime of the newest entry
-    risk: Risk,            // Safe | Review | Keep
-    note: String,          // one-line human explanation shown in detail strips
+    last_used: SystemTime,     // mtime/atime of the newest entry
+    risk: Risk,                // Safe | Review | Keep
+    orphaned: OrphanStatus,    // NotApplicable | Unknown | NotOrphaned | Orphaned(Confidence)
+    note: String,              // one-line human explanation shown in detail strips
 }
 ```
 
 `risk` drives the whole safety story and should be decided by each agent adapter, not by heuristics on the path
 alone: `Safe` = regenerable (caches, indexes, logs, snapshots); `Review` = conversation/session history the user
 may want; `Keep` = live configuration and anything matching the keep-list (never deletable without `--force`).
+
+`orphaned` is additive to `risk`, never a demotion (see ADR-0001) — whether the target's owning project still
+exists on disk, independent of how safe it is to delete.
 
 Deletion moves to `~/.aikill/trash` with a 7-day retention and an index at `~/.aikill/index.json`
 (`aikill restore`); `--force`/`--purge` should be required to bypass the trash.
