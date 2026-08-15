@@ -359,14 +359,41 @@ graduated into tickets yet.
   layer); no browser/visual check was run — flagged for a human eyeball before treating this as
   fully verified.
 
+- [Config persistence](issues/35-config-persistence.md) — `crates/aikill/src/config.rs`
+  implements [Config schema](issues/11-config-schema.md)'s decisions for real: `Config`/`Ui`/
+  `ProjectScanRoot` structs, a raw-string `DEFAULT_CONFIG_TOML` scaffold (so the in-memory default
+  and first-run file can't drift), `load_or_init` (missing → scaffold + defaults, corrupt → `.bak`
+  + reset, both with a notice, never a hard error), `Config::save`, and `apply_keep_list` (globset-
+  matched, `$HOME`-relative). Wired into `main.rs` as `mod config;` under `#[allow(dead_code)]` —
+  nothing calls it yet, by design; that's [CLI headless surface: implement flags & restore
+  subcommand](issues/37-cli-headless-execution.md) and [Model layer: AppState + event loop
+  skeleton](issues/38-model-layer-appstate.md)'s job. 8 new unit tests, full `cargo`/Nx pipeline
+  green. [Trash & restore mechanics: execution](issues/36-trash-restore-execution.md) is now the
+  sole remaining frontier ticket. Nothing committed — left for the user to review.
+
 ## Not yet specified
 
-- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — the
-  workspace scaffold and the scanner's `Target` model now exist; still waits on the rest of the
-  model layer (`AppState`) being built out in `aikill-core`. Will graduate into one ticket per
-  screen/modal once that exists.
+With the scanner side of the Destination feature-complete for all 20 agents (per [Wire all 20
+scanner adapters into the CLI scan](issues/33-wire-all-adapters-into-cli.md)) and the design fully
+settled through 20 agents (per [Chip colors + Triage layout for 20 agents](issues/34-chip-colors-triage-layout-20-agents.md)),
+the frontier was empty — every ticket resolved, nothing left claimable — even though the
+Destination isn't reached. The gap: [Config schema](issues/11-config-schema.md) and [Trash/restore
+mechanics](issues/12-trash-restore-mechanics.md) were decided but never built (`grilling`-type
+tickets, not `task`), and [CLI & headless surface](issues/10-cli-headless-surface.md)'s flags
+were likewise only decided. Graduated four `task` tickets to close that gap: [Config
+persistence](issues/35-config-persistence.md), [Trash & restore mechanics:
+execution](issues/36-trash-restore-execution.md) (both unblocked, now the frontier), then [CLI
+headless surface: implement flags & restore subcommand](issues/37-cli-headless-execution.md) and
+[Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) (both blocked on
+the first two, since headless execution and the interactive event loop both need config loaded and
+trash/restore wired in to be real rather than stubbed).
+
+- **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — still
+  waits on [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md). Will
+  graduate into one ticket per screen/modal once that resolves.
 - **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
-  tests) — sharpenable once the scanner/model design and CLI surface exist.
+  tests) — sharpenable once [CLI headless surface](issues/37-cli-headless-execution.md) and
+  [Model layer: AppState + event loop skeleton](issues/38-model-layer-appstate.md) exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
 
