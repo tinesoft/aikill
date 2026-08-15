@@ -370,6 +370,22 @@ graduated into tickets yet.
   skeleton](issues/38-model-layer-appstate.md)'s job. 8 new unit tests, full `cargo`/Nx pipeline
   green. [Trash & restore mechanics: execution](issues/36-trash-restore-execution.md) is now the
   sole remaining frontier ticket. Nothing committed — left for the user to review.
+- [Trash & restore mechanics: execution](issues/36-trash-restore-execution.md) —
+  `crates/aikill/src/trash.rs` implements [Trash/restore mechanics](issues/12-trash-restore-mechanics.md)'s
+  decisions for real: `TrashItem`/`TrashIndex` (`serde_json`-backed `index.json`, temp-file +
+  atomic-rename saves, missing → empty/no notice, corrupt → `.bak` + notice), hash-based
+  collision-checked 8-hex-char ids, `move_to_trash` (`rename()` first, all-or-nothing
+  copy+delete-source fallback via an injectable-renamer test seam), `restore` (refuses per-item on
+  a re-occupied `original_path`, not fatal to a batch), and `retention_sweep` (purges items past
+  `RETENTION_DAYS`, leaves deletion failures in the index for retry). Added `Deserialize` to
+  `aikill-core`'s `AgentId`/`Kind` enums (previously `Serialize`-only) so `TrashItem` round-trips
+  through JSON, and the new `time` crate (RFC3339 formatting/parsing — no chrono/uuid/rand were
+  already in the workspace). Wired into `main.rs` as `mod trash;` under `#[allow(dead_code)]`, same
+  as `mod config;` — nothing calls it yet, by design; that's [CLI headless surface: implement flags
+  & restore subcommand](issues/37-cli-headless-execution.md) and [Model layer: AppState + event
+  loop skeleton](issues/38-model-layer-appstate.md)'s job, both of which are now unblocked (their
+  `Blocked by: 35, 36` is fully resolved) and are the new frontier. 14 new unit tests, full
+  `cargo`/Nx pipeline green. Nothing committed — left for the user to review.
 
 ## Not yet specified
 
