@@ -386,6 +386,32 @@ graduated into tickets yet.
   loop skeleton](issues/38-model-layer-appstate.md)'s job, both of which are now unblocked (their
   `Blocked by: 35, 36` is fully resolved) and are the new frontier. 14 new unit tests, full
   `cargo`/Nx pipeline green. Nothing committed — left for the user to review.
+- [CLI headless surface: implement flags & restore subcommand](issues/37-cli-headless-execution.md)
+  — rewrote `crates/aikill/src/main.rs` around `clap` v4 derive: `--safe`/`--older-than
+  <Nd|Nw|Ny>`/`--agent`/`--config` select, `--yes` executes (else dry-run plan, exit 0),
+  `--force`/`--purge` (treated as synonyms — a flagged judgment call) bypass the trash and widen to
+  `Risk::Review`, `Risk::Keep` always protected. `restore` subcommand: `--list`, `<id>`/`--all`
+  (dry-run without `--yes`, per-item continue-past-failure with `--yes`). Retention Sweep runs at
+  the top of both paths. `--json` for a dry-run plan stays a bare `Target[]`; an executed run
+  becomes `{ targets: [...+deleted/error], summary: {...} }` — an object, per the most literal
+  reading of the ticket's schema wording (flagged for review). Extended `aikill_core::scan()` to
+  return a new `ScanOutcome` (targets + collected per-adapter errors) so exit code 2 (scan error)
+  is actually reachable — previously adapter errors were stderr-logged and silently dropped, with
+  no path to the caller at all. Exit-code precedence: scan errors (2) win over delete-attempt
+  errors (3) over success (0); usage errors (bad `--older-than`, conflicting `restore` args) are 1.
+  **Real bug caught during end-to-end verification**: `--root` was originally declared on both
+  `ScanOpts` and `RestoreArgs`; `aikill --root X restore --list` silently bound `--root` to the
+  unused scan-side field (clap parses root flags before the subcommand token), so `restore` read
+  the real `$HOME`'s trash instead of the fixture's — harmless only because the real trash was
+  empty. Fixed by hoisting `--root` to a single `global = true` flag on `Cli`. Verified end-to-end,
+  split by risk: read-only checks (dry-run plan, `--json`, filters, `restore --list`) ran against
+  this dev machine's real installs (269 real Safe targets found); the destructive paths (`--yes`,
+  `--force` permanent-delete, trash + full restore round-trip, conflict/not-found refusal) ran
+  against a synthetic fixture home under `--root` instead of real agent data, deliberately, given
+  how hard-to-reverse a real headless delete is — confirmed the real machine's trash stayed empty
+  throughout. 9 new unit tests, full `cargo`/Nx pipeline green. [Model layer: AppState + event loop
+  skeleton](issues/38-model-layer-appstate.md) is now the sole remaining frontier ticket. Nothing
+  committed — left for the user to review.
 
 ## Not yet specified
 
