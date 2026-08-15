@@ -314,13 +314,35 @@ graduated into tickets yet.
   Nothing committed — left for the user to review. [Scanner adapters: remaining agent-owned SQLite
   agents](issues/32-scanner-adapters-agent-sqlite-batch.md) is now the sole remaining frontier
   ticket.
+- [Scanner adapters: remaining agent-owned SQLite agents](issues/32-scanner-adapters-agent-sqlite-batch.md)
+  — the last 3 `AgentAdapter`s (Kilo Code, Goose, Zed), completing all 20. Kilo Code covers both
+  its legacy VS Code era (`state.vscdb`'s `taskHistory`, keyed by a `workspace` field rather than
+  Cline's `cwdOnTaskInitialization`) and current XDG/SQLite era (`kilo.db`'s per-session field
+  stays `Unknown`, a real gap per its research). Goose mirrors opencode's XDG shape on macOS *and*
+  Linux plus a Windows branch under `%APPDATA%\Block\goose`; its `recipes/` gets `Kind::Rules` +
+  `Risk::Review` per the research ticket's explicit call. Zed splits config from data (a first —
+  every prior adapter has one base root); **corrected a mismatch** between this ticket's own body
+  text (`OrphanStatus::Unknown` for `threads.db`) and [orphan-detection logic
+  consolidation](issues/14-orphan-detection-logic.md)'s actual answer, which places "Zed's
+  `threads.db` as a whole" in the `NotApplicable` bucket alongside Cursor/Windsurf's shared chat
+  DB — implemented as `NotApplicable`, matching that precedent. Deliberately left Zed's general-
+  editor `db/0-stable/db.sqlite` (undocumented schema, not agent-specific) unimplemented rather
+  than guess. **Verified end-to-end** against this dev machine's real Zed install (Goose/Kilo Code
+  aren't installed here): 8 real targets, 0 scan errors, `node/` cache within 1% of the research
+  ticket's audited size. `cargo build/test/clippy -D warnings/fmt --check` and the full Nx
+  workspace all pass (21 unit tests, up from 19). Nothing committed — left for the user to review.
+  All three scanner-adapter batch tickets are now resolved — every one of the 20 agents has an
+  `AgentAdapter`. Graduated [Wire all 20 scanner adapters into the CLI
+  scan](issues/33-wire-all-adapters-into-cli.md): `reference_adapters()` still only returns the
+  original 3 proof-of-concept adapters, and extending it to the full 20 wasn't specifiable until
+  every adapter existed.
 
 ## Not yet specified
 
 - **ratatui screen implementation** (splash + 5 layouts + modals from `design/README.md`) — the
-  workspace scaffold now exists; still waits on the model layer (`Target`, `AppState`) being built
-  out in `aikill-core` (currently an empty lib). Will graduate into one ticket per screen/modal once
-  that exists.
+  workspace scaffold and the scanner's `Target` model now exist; still waits on the rest of the
+  model layer (`AppState`) being built out in `aikill-core`. Will graduate into one ticket per
+  screen/modal once that exists.
 - **Testing strategy** (ratatui `TestBackend` snapshot tests, scanner fixtures, CLI integration
   tests) — sharpenable once the scanner/model design and CLI surface exist.
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
