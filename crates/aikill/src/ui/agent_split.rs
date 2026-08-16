@@ -318,12 +318,23 @@ fn draw_item_list(
     }
 
     let now = std::time::SystemTime::now();
-    let count = (inner.height as usize).min(items.len());
-    for (i, target) in items.iter().take(count).enumerate() {
+    let total = items.len();
+    let capacity = inner.height as usize;
+    let offset = super::scroll::window_offset(state.selection.list_index, total, capacity);
+    let scrolls = total > capacity;
+    let row_width = if scrolls {
+        inner.width.saturating_sub(1)
+    } else {
+        inner.width
+    };
+    let count = capacity.min(total.saturating_sub(offset));
+
+    for (row_i, target) in items.iter().skip(offset).take(count).enumerate() {
+        let i = offset + row_i;
         let row_area = Rect {
             x: inner.x,
-            y: inner.y + i as u16,
-            width: inner.width,
+            y: inner.y + row_i as u16,
+            width: row_width,
             height: 1,
         };
         let selected = i == state.selection.list_index;
@@ -352,7 +363,7 @@ fn draw_item_list(
         let size = crate::format_bytes(target.size_bytes);
         let risk_glyph = theme::risk_glyph(target.risk);
         let cluster = format!("{age}  {size} {risk_glyph}");
-        let path_budget = (inner.width as usize)
+        let path_budget = (row_width as usize)
             .saturating_sub(9)
             .saturating_sub(cluster.chars().count() + 2);
         let path_style = if marked {
@@ -367,7 +378,7 @@ fn draw_item_list(
             path_style,
         );
 
-        let cluster_col = (inner.width as usize).saturating_sub(cluster.chars().count());
+        let cluster_col = (row_width as usize).saturating_sub(cluster.chars().count());
         row.pad_to(cluster_col);
         let age_style = if target
             .last_used
@@ -397,6 +408,11 @@ fn draw_item_list(
             row_area,
         );
         hit.register(row_area, HitAction::SelectListIndex(i));
+    }
+
+    if scrolls {
+        super::scroll::draw_scrollbar(frame, inner, offset, total, capacity, palette);
+        super::scroll::register_hits(hit, inner, total, capacity);
     }
 }
 

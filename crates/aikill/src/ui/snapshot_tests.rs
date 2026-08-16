@@ -152,6 +152,18 @@ fn path_tree_overflow_shows_scrollbar() {
     insta::assert_snapshot!(render_at(&state, OVERFLOW_HEIGHT));
 }
 
+/// Same regression as `scanner_overflow_shows_scrollbar`, for Agent split's per-agent item list —
+/// `overflow_targets` are all `AgentId::Claude`, so they overflow that block specifically (the
+/// default `agent_index` is Claude's) without touching the sidebar's own, separate scroll window.
+#[test]
+fn agent_split_item_list_overflow_shows_scrollbar() {
+    let mut state = populated_state(&fixture_home());
+    state.targets = overflow_targets();
+    state.view = View::AgentSplit;
+    state.selection.list_index = 45;
+    insta::assert_snapshot!(render_at(&state, OVERFLOW_HEIGHT));
+}
+
 #[test]
 fn agent_split_populated() {
     let mut state = state_with_marks();

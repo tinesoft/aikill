@@ -82,6 +82,18 @@ interaction spec above is meant to be complete.
   `NudgeListIndex`/`ScrubListIndex`; `main.rs` gained transient drag state + `Drag`/`Up`/wheel event
   handling. Verified end-to-end via a real pty run (40-target fixture, every drag row checked
   against `row_to_index`'s prediction, both edge clamps, wheel independent of hit-testing).
+- [Mouse-interactive scrollbar: Agent split's item
+  list](issues/06-agent-split-item-list.md) — fixed the pre-existing render-from-row-0 bug and
+  wired mouse interaction onto `ui/agent_split.rs::draw_item_list` in one pass; needed **no new
+  `HitAction`** since the block already drove `list_index` (unlike Path tree/Triage's card grid),
+  so ticket 01's `NudgeListIndex`/`ScrubListIndex`/`ActiveDrag::List` plumbing applied unchanged.
+  Resolved the wheel-routing question ticket 04 left open: wheel stays exclusively on the
+  sidebar (choosing an agent is the more frequent action; hover-based routing has no precedent in
+  this codebase) — the item list keeps full arrow/track/drag support, just not wheel. Verified via
+  a new `agent_split_item_list_overflow_shows_scrollbar` snapshot test plus a real pty run (26
+  Claude targets overflowing a 132x40 window): arrow clicks, bare track click, a full drag landing
+  proportionally on the true last item, drag-past-edge clamp, and wheel confirmed to drive the
+  sidebar's agent (not the item list) both directions.
 - [Windowing for Path tree's Filesystem block](issues/02-path-tree.md) — repeated ticket 01's
   pattern, but a `Dir`-row click needed a new `HitAction::ScrubPathTree` (not a reuse of
   `ScrubListIndex`, since a tree row isn't always a `list_index`): resolves to that `Dir`'s first
@@ -133,10 +145,10 @@ enough to resolve without further grilling):
   only scrollable block in Triage's view; its own wheel-step-size question is resolved — one grid
   row), leaving [ticket 07](issues/07-triage-detail-strip.md) to decide what happens once the
   detail strip contends for it too (routing by hover position, ceding it back, or something else).
-  Same shape on Agent split: [ticket 04](issues/04-agent-split-conversion.md) claimed wheel for the
-  sidebar outright for the identical reason, leaving [ticket
-  06](issues/06-agent-split-item-list.md) to decide what happens once the item list contends for
-  it.
+  Agent split's identical question — [ticket 06](issues/06-agent-split-item-list.md), inherited
+  from [ticket 04](issues/04-agent-split-conversion.md) — is now resolved: wheel stays on the
+  sidebar unconditionally (see Decisions so far); ticket 07 is free to land on a different answer
+  for Triage, this doesn't force symmetry.
 - Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
   ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences
   + `pyte`, ad hoc, not a reusable harness), matching this codebase's prior precedent; ticket 05

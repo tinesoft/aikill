@@ -420,13 +420,17 @@ fn scrub_to_agent_index(state: &mut app::AppState, track: &ui::scroll::ScrollTra
 /// Mouse-wheel scroll: nudges whatever this view's primary scrollable selection is by one step.
 /// Most views nudge `list_index` via [`app::AppState::move_selection`] (already view-aware, and a
 /// no-op on Splash/Overview). Triage and Agent split each have more than one scrollable block on
-/// screen, so per the mouse-scrollbar map's Notes each claims wheel for whichever block is
-/// genuinely scrollable *today* (Triage's card grid over its detail strip, which has no scroll
-/// window yet; Agent split's sidebar over its item list, same reason — [ticket
-/// 06](../../../.scratch/mouse-scrollbar/issues/06-agent-split-item-list.md) inherits deciding
-/// what happens once the item list also wants wheel input, mirroring [ticket
-/// 07](../../../.scratch/mouse-scrollbar/issues/07-triage-detail-strip.md)'s inherited job for
-/// Triage's detail strip.
+/// screen; per the mouse-scrollbar map's Notes each view claims wheel for one block rather than
+/// routing by cursor position (no precedent for that in this codebase — every other wheel/click
+/// path here is either global or hit-registry-driven).
+///
+/// Agent split keeps wheel on the sidebar even after [Agent split's item
+/// list](../../../.scratch/mouse-scrollbar/issues/06-agent-split-item-list.md) gained its own
+/// scroll window: choosing an agent is the sidebar's job and stays the more frequent action, and
+/// the item list already has full arrow/track/drag mouse support from that same ticket — only
+/// wheel is sidebar-exclusive. [Triage's detail
+/// strip](../../../.scratch/mouse-scrollbar/issues/07-triage-detail-strip.md) inherits the
+/// identical call for the card-grid-vs-detail-strip split.
 fn wheel_scroll(state: &mut app::AppState, delta: isize) {
     match state.view {
         app::View::Triage => state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW),

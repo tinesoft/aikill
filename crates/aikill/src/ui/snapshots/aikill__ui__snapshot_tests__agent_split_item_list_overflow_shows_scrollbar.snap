@@ -1,0 +1,25 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+assertion_line: 164
+expression: "render_at(&state, OVERFLOW_HEIGHT)"
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                           2/5  Agent split   ◖ dark  ◆ indigo  
+                                                                                                                                    
+ ┌ Agents ────────────────────────┐ ┌ Claude Code · 60 paths ─────────────────────────────────────────────────────────────────────┐ 
+ │                                │ │                                                                                             │ 
+ │ ▌  claude  Claude Co… 60 paths▲│ │   [ ] ◰ /home/dev/.claude/target-41                                           1d  41.0 KB ●▲│ 
+ │ ▌ ██████████████        1.7 MB││ │   [ ] ◰ /home/dev/.claude/target-42                                           1d  42.0 KB ●││ 
+ │    codex  OpenAI Codex 0 paths││ │   [ ] ◰ /home/dev/.claude/target-43                                           1d  43.0 KB ●││ 
+ │   ░░░░░░░░░░░░░░           0 B││ │   [ ] ◰ /home/dev/.claude/target-44                                           1d  43.9 KB ●││ 
+ │    copilot  GitHub Co… 0 paths││ │ ▌ [ ] ◰ /home/dev/.claude/target-45                                           1d  44.9 KB ●▼│ 
+ │   ░░░░░░░░░░░░░░           0 B││ └─────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ │    cursor  Cursor      0 paths││ ┌ Detail ─────────────────────────────────────────────────────────────────────────────────────┐ 
+ │   ░░░░░░░░░░░░░░           0 B││ │                                                                                             │ 
+ │    gemini  Gemini CLI  0 paths││ │/home/dev/.claude/target-45                                                                  │ 
+ │   ░░░░░░░░░░░░░░           0 B││ │                                                                                             │ 
+ │    aider  Aider        0 paths││ │   kind         ◰ cache                                                                      │ 
+ │   ░░░░░░░░░░░░░░           0 B▼│ │   [space] mark   [d] delete   [o] reveal in $EDITOR   [i] ignore rule                       │ 
+ └────────────────────────────────┘ └─────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ 1-5 layout  ·  ←→ agent  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
+ ◎ 60 targets   ✓ 0 marked   ⌫ 0 B reclaimable   ⌂ 1.7 MB total f░░░░░░░░░░░░░░░░░░░░░░░ 0% marked    trash: /home/dev/.aikill/trash
