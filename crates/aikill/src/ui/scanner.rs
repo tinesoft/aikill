@@ -329,6 +329,7 @@ fn draw_rows(
 
     if scrolls {
         super::scroll::draw_scrollbar(frame, area, offset, total, capacity, palette);
+        super::scroll::register_hits(hit, area, total, capacity);
     }
 }
 

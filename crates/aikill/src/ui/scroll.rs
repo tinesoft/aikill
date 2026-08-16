@@ -13,6 +13,7 @@ use ratatui::text::Span;
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
+use super::hittest::{HitAction, HitRegistry};
 use crate::theme::Palette;
 
 /// The visible window's top offset for `selected` out of `total` items shown `capacity` at a
@@ -105,9 +106,140 @@ pub fn draw_scrollbar(
     }
 }
 
+/// A scrollbar's track geometry (its rows, excluding the arrow rows above/below) plus the item
+/// count it spans — everything [`row_to_index`] needs to turn a clicked or dragged row back into
+/// an item index. Carried on [`super::hittest::HitAction::ScrubListIndex`] so the event loop can
+/// keep mapping rows to an index for the lifetime of a drag, including rows outside `track` once
+/// the cursor leaves the block (clamped, per the map's "cursor leaves the block" rule), without
+/// re-querying the hit registry — which only reflects whatever the frame just drawn registered,
+/// not out-of-bounds rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScrollTrack {
+    pub track: Rect,
+    pub total: usize,
+}
+
+impl ScrollTrack {
+    /// `row`, clamped into `0..track.height`, relative to the track's own top edge.
+    pub fn row_in_track(&self, row: u16) -> usize {
+        let max = self.track.height.saturating_sub(1);
+        row.saturating_sub(self.track.y).min(max) as usize
+    }
+}
+
+/// The inverse of [`window_offset`]: given a row within a track of height `track_h` (already
+/// clamped via [`ScrollTrack::row_in_track`]), which of `total` items does it correspond to.
+/// Maps proportionally across the *full* item range rather than the currently-visible window —
+/// matching the map's "no distinction between grabbed the thumb and grabbed empty track" rule, a
+/// click anywhere in the column jumps straight to that fraction of the whole list, not a
+/// page-relative scroll.
+pub fn row_to_index(row_in_track: usize, track_h: u16, total: usize) -> usize {
+    if total == 0 {
+        return 0;
+    }
+    let max_row = track_h.saturating_sub(1);
+    if max_row == 0 {
+        return 0;
+    }
+    let row = (row_in_track as u16).min(max_row);
+    let frac = row as f64 / max_row as f64;
+    (frac * (total - 1) as f64).round() as usize
+}
+
+/// Registers a scrollbar's interactive regions (arrows + track/thumb) into `hit`, matching the
+/// glyphs [`draw_scrollbar`] draws over the same `area`. Split out from `draw_scrollbar` itself —
+/// rather than folding registration into it — because not every caller has decided its own
+/// row→index mapping yet (Path tree's rows mix `Dir`/`Leaf` entries and Triage's card grid windows
+/// by row-of-cards, not by `list_index`); callers opt in once they have.
+pub fn register_hits(hit: &mut HitRegistry, area: Rect, total: usize, capacity: usize) {
+    if total <= capacity || area.width == 0 || area.height < 3 {
+        return;
+    }
+    let x = area.x + area.width - 1;
+    let track_h = area.height.saturating_sub(2);
+
+    hit.register(
+        Rect {
+            x,
+            y: area.y,
+            width: 1,
+            height: 1,
+        },
+        HitAction::NudgeListIndex(-1),
+    );
+    hit.register(
+        Rect {
+            x,
+            y: area.y + 1 + track_h,
+            width: 1,
+            height: 1,
+        },
+        HitAction::NudgeListIndex(1),
+    );
+    let track = Rect {
+        x,
+        y: area.y + 1,
+        width: 1,
+        height: track_h,
+    };
+    hit.register(
+        track,
+        HitAction::ScrubListIndex(ScrollTrack { track, total }),
+    );
+}
+
 #[cfg(test)]
 mod tests {
-    use super::window_offset;
+    use super::{row_to_index, window_offset, ScrollTrack};
+    use ratatui::layout::Rect;
+
+    #[test]
+    fn row_to_index_maps_top_and_bottom_row_to_first_and_last_item() {
+        assert_eq!(row_to_index(0, 10, 100), 0);
+        assert_eq!(row_to_index(9, 10, 100), 99);
+    }
+
+    #[test]
+    fn row_to_index_is_proportional_across_the_full_track() {
+        assert_eq!(row_to_index(5, 11, 101), 50);
+    }
+
+    #[test]
+    fn row_to_index_clamps_rows_past_the_track() {
+        assert_eq!(row_to_index(999, 10, 100), 99);
+    }
+
+    #[test]
+    fn row_to_index_is_zero_for_a_degenerate_single_row_track() {
+        assert_eq!(row_to_index(0, 1, 100), 0);
+        assert_eq!(row_to_index(0, 0, 100), 0);
+    }
+
+    #[test]
+    fn row_to_index_is_zero_for_an_empty_list() {
+        assert_eq!(row_to_index(5, 10, 0), 0);
+    }
+
+    #[test]
+    fn scroll_track_row_in_track_clamps_above_and_below() {
+        let track = ScrollTrack {
+            track: Rect {
+                x: 0,
+                y: 5,
+                width: 1,
+                height: 10,
+            },
+            total: 100,
+        };
+        assert_eq!(track.row_in_track(0), 0, "above the track clamps to 0");
+        assert_eq!(track.row_in_track(5), 0, "the track's own top row");
+        assert_eq!(track.row_in_track(7), 2);
+        assert_eq!(
+            track.row_in_track(999),
+            9,
+            "below the track clamps to the last row"
+        );
+    }
 
     #[test]
     fn offset_stays_zero_when_everything_fits() {

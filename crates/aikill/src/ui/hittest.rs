@@ -45,6 +45,15 @@ pub enum HitAction {
     /// Triage's card grid — selects that card (`AppState::select_card_index`), found-only unlike
     /// Agent split's [`HitAction::SelectAgentIndex`].
     SelectCardIndex(usize),
+    /// A scrollbar arrow: nudge the current view's list-index selection one step (`-1` up, `1`
+    /// down) via `AppState::move_selection`. Fires once on `Down` — no press-and-hold
+    /// auto-repeat, per the mouse-scrollbar map's interaction spec.
+    NudgeListIndex(isize),
+    /// A scrollbar track/thumb: jumps the current view's list-index selection to the row under
+    /// the cursor on a bare click, and keeps doing so on every subsequent `Drag` event the event
+    /// loop feeds it while the button stays held (registered here, driven from `main.rs`'s
+    /// transient drag state — this variant alone doesn't distinguish click from drag).
+    ScrubListIndex(super::scroll::ScrollTrack),
 }
 
 #[derive(Default)]

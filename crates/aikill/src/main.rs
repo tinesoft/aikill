@@ -289,6 +289,10 @@ fn drive_event_loop(
 ) -> io::Result<()> {
     let truecolor = theme::truecolor_supported();
     let mut hit = ui::hittest::HitRegistry::default();
+    // Which scrollbar (if any) a held left-button drag is currently scrubbing — local to the
+    // event loop, not `AppState`, per the mouse-scrollbar map's Notes. `None` outside a drag that
+    // started on a track/thumb; arrow clicks and plain row clicks never populate it.
+    let mut drag: Option<ui::scroll::ScrollTrack> = None;
 
     while !state.should_quit {
         state.poll_scan();
@@ -315,14 +319,53 @@ fn drive_event_loop(
                         Some(ui::hittest::HitAction::OpenKeepListEditor) => {
                             open_keep_list_editor(state, terminal)?;
                         }
+                        Some(ui::hittest::HitAction::ScrubListIndex(track)) => {
+                            scrub_to_row(state, &track, mouse.row);
+                            drag = Some(track);
+                        }
                         other => handle_click(state, other),
                     }
+                }
+                crossterm::event::Event::Mouse(mouse)
+                    if mouse.kind
+                        == crossterm::event::MouseEventKind::Drag(
+                            crossterm::event::MouseButton::Left,
+                        ) =>
+                {
+                    if let Some(track) = &drag {
+                        scrub_to_row(state, track, mouse.row);
+                    }
+                }
+                crossterm::event::Event::Mouse(mouse)
+                    if mouse.kind
+                        == crossterm::event::MouseEventKind::Up(
+                            crossterm::event::MouseButton::Left,
+                        ) =>
+                {
+                    drag = None;
+                }
+                crossterm::event::Event::Mouse(mouse)
+                    if mouse.kind == crossterm::event::MouseEventKind::ScrollUp =>
+                {
+                    state.move_selection(-1);
+                }
+                crossterm::event::Event::Mouse(mouse)
+                    if mouse.kind == crossterm::event::MouseEventKind::ScrollDown =>
+                {
+                    state.move_selection(1);
                 }
                 _ => {}
             }
         }
     }
     Ok(())
+}
+
+/// Maps `row` back to an item index via [`ui::scroll::row_to_index`] and applies it — shared by a
+/// track/thumb's initial `Down` (which also arms `drag`) and every `Drag` event that follows it.
+fn scrub_to_row(state: &mut app::AppState, track: &ui::scroll::ScrollTrack, row: u16) {
+    let index = ui::scroll::row_to_index(track.row_in_track(row), track.track.height, track.total);
+    state.select_list_index(index);
 }
 
 /// Resolves one left-click against whatever the hit-test registry captured on the frame just
@@ -341,8 +384,10 @@ fn handle_click(state: &mut app::AppState, action: Option<ui::hittest::HitAction
         Some(ui::hittest::HitAction::SelectCardIndex(index)) => state.select_card_index(index),
         Some(ui::hittest::HitAction::ToggleMarkSelected) => state.toggle_mark_selected(),
         Some(ui::hittest::HitAction::OpenDeleteConfirm) => state.open_delete_confirm(),
+        Some(ui::hittest::HitAction::NudgeListIndex(delta)) => state.move_selection(delta),
         Some(ui::hittest::HitAction::StatusBarNoop)
         | Some(ui::hittest::HitAction::OpenKeepListEditor)
+        | Some(ui::hittest::HitAction::ScrubListIndex(_))
         | None => {}
     }
 }

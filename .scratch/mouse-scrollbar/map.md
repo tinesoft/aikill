@@ -5,12 +5,18 @@ Label: wayfinder:map
 ## Destination
 
 Every scrollbar-bearing block in aikill's TUI — Targets (Scanner), Filesystem (Path tree),
-Triage's card grid, and Agent split's sidebar (which gains the shared scrollbar glyph in place of
-its `+N more` text) — responds to the mouse: clicking an arrow nudges the selection by one step;
-clicking or dragging anywhere in the track/thumb jumps/scrubs the selection to that row (uniform
-behavior, clamped to the track's bounds if the cursor leaves it); mouse-wheel scroll also nudges
-the selection. "Done" is all four blocks wired end-to-end with real interaction (not just the
-visual-only glyph `ui/scroll.rs` already draws), verified, and covered by tests.
+Triage's card grid, Triage's per-agent detail strip, Agent split's sidebar (which gains the shared
+scrollbar glyph in place of its `+N more` text), and Agent split's per-agent item list — responds
+to the mouse: clicking an arrow nudges the selection by one step; clicking or dragging anywhere in
+the track/thumb jumps/scrubs the selection to that row (uniform behavior, clamped to the track's
+bounds if the cursor leaves it); mouse-wheel scroll also nudges the selection. "Done" is all six
+blocks wired end-to-end with real interaction (not just the visual-only glyph `ui/scroll.rs`
+already draws), verified, and covered by tests.
+
+Path tree's Protected (keep-list) block is a separate, still-open question — see
+[Windowing for Path tree's Protected block](issues/08-path-tree-protected-windowing.md) — since it
+has no selection concept at all, so it may not belong in this "mouse-interactive scrollbar"
+destination the same way the other six do.
 
 ## Notes
 
@@ -33,16 +39,29 @@ against this, they don't re-decide it:
   event-loop plumbing this effort adds.
 - **Grouped scrollbars** (Triage's 4-cards-per-row grid, Agent split's 2-lines-per-agent sidebar):
   a drag/click landing on a row selects the first item in that row.
-- **Agent split joins this effort**: its sidebar swaps its `+N more` text hint for the shared
-  `ui/scroll.rs` glyph, so all four blocks share one mechanism.
+- **Agent split's sidebar joins this effort**: it swaps its `+N more` text hint for the shared
+  `ui/scroll.rs` glyph, so all six in-scope blocks share one mechanism.
 - **Drag-in-progress state is transient**, local to the event loop (`main.rs`) — never `AppState`.
   A live drag drives the same selection setters (`select_list_index`/`select_card_index`/
   `select_agent_index`) the existing click pipeline already calls.
 
-**Prior state this builds on** (uncommitted, same repo, earlier this session): `ui/scroll.rs`'s
-`window_offset`/`draw_scrollbar` are pure/visual-only, no mouse — used by Scanner, Path tree, and
-Triage (ported from Triage's original hand-rolled implementation). Agent split still has its own
-inline offset math and the `+N more` text this effort replaces.
+**Prior state this builds on**: commit `fix(aikill): render scroll windows in Targets/Filesystem
+blocks` (this session, before this map was charted) extracted `ui/scroll.rs`'s
+`window_offset`/`draw_scrollbar` — pure/visual-only, no mouse — from Triage's original hand-rolled
+implementation, and wired it into Scanner and Path tree. Triage's card grid already had it from
+the original build. Agent split's sidebar still has its own inline offset math and the `+N more`
+text ticket 04 replaces.
+
+**Two more blocks surfaced by a post-fix inventory sweep** (same session, after the commit above):
+Agent split's per-agent item list (`ui/agent_split.rs::draw_item_list`) and Triage's per-agent
+detail strip (`ui/triage.rs::draw_detail_strip`) have the *exact same* pre-fix bug — always render
+from row 0, no offset, no scrollbar, selection can scroll off-screen with zero feedback — but
+weren't caught by that commit because it only covered the two blocks the user originally reported
+(Targets, Filesystem). [Mouse-interactive scrollbar: Agent split's item
+list](issues/06-agent-split-item-list.md) and [Mouse-interactive scrollbar: Triage's detail
+strip](issues/07-triage-detail-strip.md) fold the same visual fix directly into this map — no
+sense wiring mouse onto a window that doesn't exist yet, and ticket 01's mechanism covers both in
+one pass.
 
 **Ticketing shape**: reference-then-repeat, mirroring how `.scratch/aikill/map.md` sequenced its
 own scanner-adapter and ratatui-screen fog — one ticket builds the shared mechanism against
@@ -55,7 +74,14 @@ interaction spec above is meant to be complete.
 
 ## Decisions so far
 
-_(none yet — no tickets resolved)_
+- [Shared mechanism + Scanner reference](issues/01-shared-mechanism-scanner-reference.md) — built
+  and wired into Scanner's Targets block: `ui/scroll.rs` gained `ScrollTrack`/`row_to_index`
+  (track-row→item-index, proportional across the full list) and an opt-in `register_hits` (kept
+  separate from `draw_scrollbar` so Path tree/Triage don't get wrong mouse behavior wired in before
+  their own tickets decide their row→index mapping); `ui/hittest.rs` gained
+  `NudgeListIndex`/`ScrubListIndex`; `main.rs` gained transient drag state + `Drag`/`Up`/wheel event
+  handling. Verified end-to-end via a real pty run (40-target fixture, every drag row checked
+  against `row_to_index`'s prediction, both edge clamps, wheel independent of hit-testing).
 
 ## Not yet specified
 
@@ -63,13 +89,18 @@ Nothing structural. A few implementation-level judgment calls are deliberately l
 ticket to decide and document inline rather than pre-sliced into their own tickets (each is narrow
 enough to resolve without further grilling):
 
-- Which block owns wheel-scroll input when more than one scrollable block is visible at once
-  (ticket 01, since it wires wheel handling first).
+- Which block owns wheel-scroll input when more than one scrollable block is visible at once —
+  [ticket 01](issues/01-shared-mechanism-scanner-reference.md) wired wheel handling but, since
+  Scanner has only one scrollable block, didn't need to decide this; deferred to whichever of
+  [ticket 03](issues/03-triage-card-grid.md)/[ticket 07](issues/07-triage-detail-strip.md) (Triage
+  has both a card grid and a detail strip visible at once) lands second.
 - What a drag/click landing on a Path tree `Dir` row (not a `Leaf`) should select, since
   `list_index` is keyed to leaves only (ticket 02).
 - Whether wheel scroll on Triage's grid steps by one card or one row of cards (ticket 03).
-- Whether drag/click sequences need live-pty verification or direct-call tests are sufficient
-  (ticket 05).
+- Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
+  ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences
+  + `pyte`, ad hoc, not a reusable harness), matching this codebase's prior precedent; ticket 05
+  still owns deciding whether that's the standing approach for the remaining five blocks.
 
 ## Out of scope
 
