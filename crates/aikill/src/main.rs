@@ -429,8 +429,10 @@ fn scrub_to_agent_index(state: &mut app::AppState, track: &ui::scroll::ScrollTra
 /// scroll window: choosing an agent is the sidebar's job and stays the more frequent action, and
 /// the item list already has full arrow/track/drag mouse support from that same ticket — only
 /// wheel is sidebar-exclusive. [Triage's detail
-/// strip](../../../.scratch/mouse-scrollbar/issues/07-triage-detail-strip.md) inherits the
-/// identical call for the card-grid-vs-detail-strip split.
+/// strip](../../../.scratch/mouse-scrollbar/issues/07-triage-detail-strip.md) inherited the
+/// identical question for the card-grid-vs-detail-strip split and landed on the same answer: wheel
+/// stays on the card grid unconditionally, since picking a card is the more frequent action and
+/// the detail strip already has full arrow/track/drag support from that same ticket.
 fn wheel_scroll(state: &mut app::AppState, delta: isize) {
     match state.view {
         app::View::Triage => state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW),

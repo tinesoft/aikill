@@ -383,12 +383,28 @@ fn draw_detail_strip(
     // Reserve the bottom row for the action-hint line (mirrors Agent split's Detail block).
     let list_height = inner.height.saturating_sub(1);
     let now = SystemTime::now();
-    let count = (list_height as usize).min(items.len());
-    for (i, target) in items.iter().take(count).enumerate() {
+    let total = items.len();
+    let capacity = list_height as usize;
+    let offset = super::scroll::window_offset(state.selection.list_index, total, capacity);
+    let scrolls = total > capacity;
+    let row_width = if scrolls {
+        inner.width.saturating_sub(1)
+    } else {
+        inner.width
+    };
+    let count = capacity.min(total.saturating_sub(offset));
+    let list_area = Rect {
+        x: inner.x,
+        y: inner.y,
+        width: inner.width,
+        height: list_height,
+    };
+    for (row_i, target) in items.iter().skip(offset).take(count).enumerate() {
+        let i = offset + row_i;
         let row_area = Rect {
             x: inner.x,
-            y: inner.y + i as u16,
-            width: inner.width,
+            y: inner.y + row_i as u16,
+            width: row_width,
             height: 1,
         };
         let selected = i == state.selection.list_index;
@@ -398,13 +414,13 @@ fn draw_detail_strip(
         let size = crate::format_bytes(target.size_bytes);
         let risk_glyph = theme::risk_glyph(target.risk);
         let cluster = format!("{age}  {size} {risk_glyph}");
-        let cluster_col = (inner.width as usize).saturating_sub(cluster.chars().count());
+        let cluster_col = (row_width as usize).saturating_sub(cluster.chars().count());
         // Note gets ~30% of the row, ending 2 cells short of the right-aligned cluster; the path
         // gets whatever's left after the checkbox/glyph prefix. A responsive re-derivation of the
         // mock's fixed columns (path at x+9 clipped to 46, note at a fixed x=58) — later view
         // tickets have consistently used `Layout`/proportional budgets instead of the mock's
         // 132-column-fixed offsets, and this view is no exception.
-        let note_col = ((inner.width as usize) * 55 / 100).min(cluster_col.saturating_sub(2));
+        let note_col = ((row_width as usize) * 55 / 100).min(cluster_col.saturating_sub(2));
         let path_budget = note_col.saturating_sub(9).saturating_sub(2).max(4);
         let note_budget = cluster_col.saturating_sub(note_col).saturating_sub(2);
 
@@ -475,6 +491,11 @@ fn draw_detail_strip(
             row_area,
         );
         hit.register(row_area, HitAction::SelectListIndex(i));
+    }
+
+    if scrolls {
+        super::scroll::draw_scrollbar(frame, list_area, offset, total, capacity, palette);
+        super::scroll::register_hits(hit, list_area, total, capacity);
     }
 
     let hint_y = inner.y + inner.height.saturating_sub(1);

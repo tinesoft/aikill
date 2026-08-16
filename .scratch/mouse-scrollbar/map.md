@@ -133,6 +133,20 @@ interaction spec above is meant to be complete.
   list — not the 17th agent visible in the window, which this ticket's own first test draft
   wrongly assumed); drag-past-edge clamp; wheel nudge/undo. `agent_split_populated`'s snapshot
   updated to match.
+- [Mouse-interactive scrollbar: Triage's detail
+  strip](issues/07-triage-detail-strip.md) — fixed the pre-existing render-from-row-0 bug and wired
+  mouse interaction onto `ui/triage.rs::draw_detail_strip` in one pass, mirroring [Agent split's
+  item list](issues/06-agent-split-item-list.md)'s pattern exactly; needed **no new `HitAction`**
+  for the same reason (already drove `list_index`, already clamped per the selected card's agent).
+  Resolved the wheel-routing question inherited from [Triage's card
+  grid](issues/03-triage-card-grid.md): wheel stays on the card grid unconditionally, the symmetric
+  answer to ticket 06's sidebar call (picking a card is the more frequent action; the strip already
+  has full arrow/track/drag support from this ticket). Verified via a new
+  `triage_detail_strip_overflow_shows_scrollbar` snapshot test plus a real pty run against this dev
+  machine's real installs (Cursor's card, 198 targets overflowing the strip's ~11-row window):
+  arrow click, bare track click, a full drag landing proportionally on the true last item,
+  drag-past-edge clamp, and wheel confirmed to move the card selection (a row-of-4 nudge), not the
+  strip's own row.
 
 ## Not yet specified
 
@@ -140,15 +154,6 @@ Nothing structural. A few implementation-level judgment calls are deliberately l
 ticket to decide and document inline rather than pre-sliced into their own tickets (each is narrow
 enough to resolve without further grilling):
 
-- Which block owns wheel-scroll input once Triage's detail strip also has a scroll window —
-  [ticket 03](issues/03-triage-card-grid.md) claimed wheel for the card grid outright (today the
-  only scrollable block in Triage's view; its own wheel-step-size question is resolved — one grid
-  row), leaving [ticket 07](issues/07-triage-detail-strip.md) to decide what happens once the
-  detail strip contends for it too (routing by hover position, ceding it back, or something else).
-  Agent split's identical question — [ticket 06](issues/06-agent-split-item-list.md), inherited
-  from [ticket 04](issues/04-agent-split-conversion.md) — is now resolved: wheel stays on the
-  sidebar unconditionally (see Decisions so far); ticket 07 is free to land on a different answer
-  for Triage, this doesn't force symmetry.
 - Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
   ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences
   + `pyte`, ad hoc, not a reusable harness), matching this codebase's prior precedent; ticket 05

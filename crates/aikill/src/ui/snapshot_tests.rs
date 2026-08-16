@@ -164,6 +164,19 @@ fn agent_split_item_list_overflow_shows_scrollbar() {
     insta::assert_snapshot!(render_at(&state, OVERFLOW_HEIGHT));
 }
 
+/// Same regression as `scanner_overflow_shows_scrollbar`, for Triage's per-agent detail strip —
+/// `overflow_targets` are all `AgentId::Claude`, the only agent `agents_with_targets()` finds in
+/// this fixture, so `card_index` 0 (the default) selects it and the strip overflows on its own,
+/// without needing a short terminal (the fixed 22-row card grid leaves no room for one).
+#[test]
+fn triage_detail_strip_overflow_shows_scrollbar() {
+    let mut state = populated_state(&fixture_home());
+    state.targets = overflow_targets();
+    state.view = View::Triage;
+    state.selection.list_index = 45;
+    insta::assert_snapshot!(render(&state));
+}
+
 #[test]
 fn agent_split_populated() {
     let mut state = state_with_marks();
