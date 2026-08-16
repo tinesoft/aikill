@@ -82,6 +82,16 @@ interaction spec above is meant to be complete.
   `NudgeListIndex`/`ScrubListIndex`; `main.rs` gained transient drag state + `Drag`/`Up`/wheel event
   handling. Verified end-to-end via a real pty run (40-target fixture, every drag row checked
   against `row_to_index`'s prediction, both edge clamps, wheel independent of hit-testing).
+- [Windowing for Path tree's Filesystem block](issues/02-path-tree.md) — repeated ticket 01's
+  pattern, but a `Dir`-row click needed a new `HitAction::ScrubPathTree` (not a reuse of
+  `ScrubListIndex`, since a tree row isn't always a `list_index`): resolves to that `Dir`'s first
+  descendant leaf, found by scanning forward through the flattened tree — falls out for free from
+  how `flatten` already orders a `Dir`'s children immediately after it. Arrow clicks reuse
+  `NudgeListIndex` unchanged (they nudge the raw `list_index`, same as `↑`/`↓`, never in tension
+  with the `Dir` question). `HitAction` dropped `Copy` (kept `Clone`) to carry the per-frame
+  `row → list_index` mapping. Verified with 5 new unit tests plus a real pty run against a
+  two-level-nested fixture (`.claude` → `projects` → 35 leaves, plus a sibling leaf), sweeping
+  every track row for both bare-click and full-drag, both edge clamps, and wheel scroll.
 
 ## Not yet specified
 
@@ -94,8 +104,6 @@ enough to resolve without further grilling):
   Scanner has only one scrollable block, didn't need to decide this; deferred to whichever of
   [ticket 03](issues/03-triage-card-grid.md)/[ticket 07](issues/07-triage-detail-strip.md) (Triage
   has both a card grid and a detail strip visible at once) lands second.
-- What a drag/click landing on a Path tree `Dir` row (not a `Leaf`) should select, since
-  `list_index` is keyed to leaves only (ticket 02).
 - Whether wheel scroll on Triage's grid steps by one card or one row of cards (ticket 03).
 - Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
   ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences

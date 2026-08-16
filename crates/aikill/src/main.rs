@@ -283,6 +283,14 @@ fn run_event_loop(state: &mut app::AppState) -> io::Result<()> {
     result
 }
 
+/// Which scrollbar shape a held drag is scrubbing — `List` covers every `list_index`-driven block
+/// (Scanner and, per later tickets, Agent split's item list and Triage's detail strip); `PathTree`
+/// carries its own row→leaf mapping since a dragged-over row may be a `Dir` with no `list_index`.
+enum ActiveDrag {
+    List(ui::scroll::ScrollTrack),
+    PathTree(ui::path_tree::PathTreeTrack),
+}
+
 fn drive_event_loop(
     state: &mut app::AppState,
     terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<io::Stdout>>,
@@ -292,7 +300,7 @@ fn drive_event_loop(
     // Which scrollbar (if any) a held left-button drag is currently scrubbing — local to the
     // event loop, not `AppState`, per the mouse-scrollbar map's Notes. `None` outside a drag that
     // started on a track/thumb; arrow clicks and plain row clicks never populate it.
-    let mut drag: Option<ui::scroll::ScrollTrack> = None;
+    let mut drag: Option<ActiveDrag> = None;
 
     while !state.should_quit {
         state.poll_scan();
@@ -321,7 +329,11 @@ fn drive_event_loop(
                         }
                         Some(ui::hittest::HitAction::ScrubListIndex(track)) => {
                             scrub_to_row(state, &track, mouse.row);
-                            drag = Some(track);
+                            drag = Some(ActiveDrag::List(track));
+                        }
+                        Some(ui::hittest::HitAction::ScrubPathTree(track)) => {
+                            state.select_list_index(track.list_index_for_row(mouse.row));
+                            drag = Some(ActiveDrag::PathTree(track));
                         }
                         other => handle_click(state, other),
                     }
@@ -332,8 +344,12 @@ fn drive_event_loop(
                             crossterm::event::MouseButton::Left,
                         ) =>
                 {
-                    if let Some(track) = &drag {
-                        scrub_to_row(state, track, mouse.row);
+                    match &drag {
+                        Some(ActiveDrag::List(track)) => scrub_to_row(state, track, mouse.row),
+                        Some(ActiveDrag::PathTree(track)) => {
+                            state.select_list_index(track.list_index_for_row(mouse.row));
+                        }
+                        None => {}
                     }
                 }
                 crossterm::event::Event::Mouse(mouse)
@@ -388,6 +404,7 @@ fn handle_click(state: &mut app::AppState, action: Option<ui::hittest::HitAction
         Some(ui::hittest::HitAction::StatusBarNoop)
         | Some(ui::hittest::HitAction::OpenKeepListEditor)
         | Some(ui::hittest::HitAction::ScrubListIndex(_))
+        | Some(ui::hittest::HitAction::ScrubPathTree(_))
         | None => {}
     }
 }

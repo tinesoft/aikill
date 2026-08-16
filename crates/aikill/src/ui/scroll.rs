@@ -146,42 +146,50 @@ pub fn row_to_index(row_in_track: usize, track_h: u16, total: usize) -> usize {
     (frac * (total - 1) as f64).round() as usize
 }
 
-/// Registers a scrollbar's interactive regions (arrows + track/thumb) into `hit`, matching the
-/// glyphs [`draw_scrollbar`] draws over the same `area`. Split out from `draw_scrollbar` itself —
-/// rather than folding registration into it — because not every caller has decided its own
-/// row→index mapping yet (Path tree's rows mix `Dir`/`Leaf` entries and Triage's card grid windows
-/// by row-of-cards, not by `list_index`); callers opt in once they have.
-pub fn register_hits(hit: &mut HitRegistry, area: Rect, total: usize, capacity: usize) {
+/// The up-arrow/down-arrow/track hit rects for a scrollbar over `area`, matching the glyphs
+/// [`draw_scrollbar`] paints there — `None` when [`draw_scrollbar`] would itself no-op. Shared by
+/// [`register_hits`] and Path tree's own registration: Path tree's rows mix `Dir`/`Leaf` entries,
+/// so a track/thumb click there needs a different [`super::hittest::HitAction`] than
+/// `ScrubListIndex` carries (a `Dir` row has no `list_index` of its own), but the geometry is
+/// identical.
+pub fn hit_regions(area: Rect, total: usize, capacity: usize) -> Option<(Rect, Rect, Rect)> {
     if total <= capacity || area.width == 0 || area.height < 3 {
-        return;
+        return None;
     }
     let x = area.x + area.width - 1;
     let track_h = area.height.saturating_sub(2);
-
-    hit.register(
-        Rect {
-            x,
-            y: area.y,
-            width: 1,
-            height: 1,
-        },
-        HitAction::NudgeListIndex(-1),
-    );
-    hit.register(
-        Rect {
-            x,
-            y: area.y + 1 + track_h,
-            width: 1,
-            height: 1,
-        },
-        HitAction::NudgeListIndex(1),
-    );
+    let up = Rect {
+        x,
+        y: area.y,
+        width: 1,
+        height: 1,
+    };
+    let down = Rect {
+        x,
+        y: area.y + 1 + track_h,
+        width: 1,
+        height: 1,
+    };
     let track = Rect {
         x,
         y: area.y + 1,
         width: 1,
         height: track_h,
     };
+    Some((up, down, track))
+}
+
+/// Registers a scrollbar's interactive regions (arrows + track/thumb) into `hit`, matching the
+/// glyphs [`draw_scrollbar`] draws over the same `area`. Split out from `draw_scrollbar` itself —
+/// rather than folding registration into it — because not every caller has decided its own
+/// row→index mapping yet (Triage's card grid windows by row-of-cards, not by `list_index`);
+/// callers opt in once they have.
+pub fn register_hits(hit: &mut HitRegistry, area: Rect, total: usize, capacity: usize) {
+    let Some((up, down, track)) = hit_regions(area, total, capacity) else {
+        return;
+    };
+    hit.register(up, HitAction::NudgeListIndex(-1));
+    hit.register(down, HitAction::NudgeListIndex(1));
     hit.register(
         track,
         HitAction::ScrubListIndex(ScrollTrack { track, total }),

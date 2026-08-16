@@ -14,7 +14,10 @@ use ratatui::layout::Rect;
 /// What a click resolves to. New variants are added by later view tickets as their own regions
 /// need them — kept flat rather than per-view enums so one registry/dispatch site handles every
 /// view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// `Clone`, not `Copy`: [`HitAction::ScrubPathTree`] carries an `Rc` (Path tree's per-frame
+/// row→leaf mapping), which every other variant's cheap `Copy` fields don't need.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HitAction {
     /// Select this row in the current view's flat list (Scanner's/Path tree's `list_index`).
     SelectListIndex(usize),
@@ -54,6 +57,10 @@ pub enum HitAction {
     /// loop feeds it while the button stays held (registered here, driven from `main.rs`'s
     /// transient drag state — this variant alone doesn't distinguish click from drag).
     ScrubListIndex(super::scroll::ScrollTrack),
+    /// Path tree's track/thumb: like [`HitAction::ScrubListIndex`], but a tree row may be a `Dir`,
+    /// which has no `list_index` of its own — carries the frame's row→leaf mapping (see
+    /// [`super::path_tree::PathTreeTrack`]) so a `Dir`-row click still resolves to a real target.
+    ScrubPathTree(super::path_tree::PathTreeTrack),
 }
 
 #[derive(Default)]
@@ -77,7 +84,7 @@ impl HitRegistry {
             .iter()
             .rev()
             .find(|(rect, _)| rect_contains(*rect, col, row))
-            .map(|(_, action)| *action)
+            .map(|(_, action)| action.clone())
     }
 }
 

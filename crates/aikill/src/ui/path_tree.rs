@@ -11,6 +11,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Component;
+use std::rc::Rc;
 
 use aikill_core::{AgentId, Kind, OrphanStatus, Target};
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
@@ -196,6 +197,66 @@ fn flatten<'a>(nodes: &'a [Node<'a>], depth: usize, out: &mut Vec<(usize, Row<'a
             }
         }
     }
+}
+
+/// The `list_index` a click/drag landing on tree row `i` should select, for every row in a
+/// frame's flattened tree: a `Leaf` row's own index, or — since `list_index` can't point at a
+/// directory — its first descendant leaf's. [`flatten`] always emits a `Dir`'s children
+/// immediately after it, so "first descendant leaf" is just "the next row's own answer", which
+/// lets this fill right-to-left in one pass and always terminate in a real leaf (every `Dir` has
+/// at least one, per [`finalize`]).
+fn row_to_leaf_mapping(rows: &[(usize, Row)]) -> Vec<usize> {
+    let mut out = vec![0usize; rows.len()];
+    for i in (0..rows.len()).rev() {
+        out[i] = match &rows[i].1 {
+            Row::Leaf { index, .. } => *index,
+            Row::Dir { .. } => out.get(i + 1).copied().unwrap_or(0),
+        };
+    }
+    out
+}
+
+/// A Path tree track/thumb hit region: the shared scrollbar geometry plus this frame's
+/// row→`list_index` mapping ([`row_to_leaf_mapping`]), captured so a drag can keep resolving rows
+/// without re-walking the tree on every event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PathTreeTrack {
+    pub scroll: super::scroll::ScrollTrack,
+    pub row_to_leaf: Rc<[usize]>,
+}
+
+impl PathTreeTrack {
+    /// The `list_index` for the absolute row (within the full, not just visible, tree) that
+    /// `row` — a raw terminal row, already known to fall in or near this track — maps to.
+    pub fn list_index_for_row(&self, row: u16) -> usize {
+        let row_pos = super::scroll::row_to_index(
+            self.scroll.row_in_track(row),
+            self.scroll.track.height,
+            self.scroll.total,
+        );
+        self.row_to_leaf.get(row_pos).copied().unwrap_or(0)
+    }
+}
+
+fn register_tree_hits(
+    hit: &mut HitRegistry,
+    area: Rect,
+    rows: &[(usize, Row)],
+    total: usize,
+    capacity: usize,
+) {
+    let Some((up, down, track)) = super::scroll::hit_regions(area, total, capacity) else {
+        return;
+    };
+    hit.register(up, HitAction::NudgeListIndex(-1));
+    hit.register(down, HitAction::NudgeListIndex(1));
+    hit.register(
+        track,
+        HitAction::ScrubPathTree(PathTreeTrack {
+            scroll: super::scroll::ScrollTrack { track, total },
+            row_to_leaf: row_to_leaf_mapping(rows).into(),
+        }),
+    );
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -384,6 +445,7 @@ fn draw_filesystem_block(
 
     if scrolls {
         super::scroll::draw_scrollbar(frame, inner, offset, total, capacity, palette);
+        register_tree_hits(hit, inner, &rows, total, capacity);
     }
 }
 
@@ -498,7 +560,7 @@ fn draw_bulk_actions(
         );
         row.push(label, Style::new().fg(palette.fg));
         frame.render_widget(Paragraph::new(row.line()), label_area);
-        hit.register(label_area, action);
+        hit.register(label_area, action.clone());
         y += 1;
 
         if y >= inner.y + inner.height {
@@ -605,5 +667,100 @@ fn draw_protected(
         );
         frame.render_widget(Paragraph::new(row.line()), row_area);
         hit.register(row_area, HitAction::OpenKeepListEditor);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{row_to_leaf_mapping, PathTreeTrack, Row};
+    use aikill_core::{AgentId, Kind, OrphanStatus, Risk, Target};
+    use ratatui::layout::Rect;
+    use std::path::PathBuf;
+    use std::time::SystemTime;
+
+    fn target(name: &str) -> Target {
+        Target::new(
+            AgentId::Claude,
+            PathBuf::from(format!("/home/dev/.claude/{name}")),
+            Kind::Cache,
+            1_000,
+            1,
+            SystemTime::now(),
+            Risk::Safe,
+            OrphanStatus::NotApplicable,
+            "scratch",
+        )
+    }
+
+    fn leaf(index: usize, target: &Target) -> (usize, Row<'_>) {
+        (0, Row::Leaf { index, target })
+    }
+
+    fn dir(name: &str) -> (usize, Row<'static>) {
+        (
+            0,
+            Row::Dir {
+                name: name.to_string(),
+                size: 0,
+                agent: None,
+            },
+        )
+    }
+
+    #[test]
+    fn row_to_leaf_is_the_identity_for_an_all_leaf_tree() {
+        let a = target("a");
+        let b = target("b");
+        let rows = vec![leaf(0, &a), leaf(1, &b)];
+        assert_eq!(row_to_leaf_mapping(&rows), vec![0, 1]);
+    }
+
+    #[test]
+    fn row_to_leaf_maps_a_dir_row_to_its_first_descendant_leaf() {
+        // sub/ (dir) -> a (leaf, index 3) -> b (leaf, index 7)
+        let a = target("a");
+        let b = target("b");
+        let rows = vec![dir("sub"), leaf(3, &a), leaf(7, &b)];
+        assert_eq!(row_to_leaf_mapping(&rows), vec![3, 3, 7]);
+    }
+
+    #[test]
+    fn row_to_leaf_walks_through_nested_empty_looking_dirs_to_the_first_real_leaf() {
+        // outer/ -> inner/ -> only-leaf (index 5)
+        let only = target("only-leaf");
+        let rows = vec![dir("outer"), dir("inner"), leaf(5, &only)];
+        assert_eq!(row_to_leaf_mapping(&rows), vec![5, 5, 5]);
+    }
+
+    #[test]
+    fn row_to_leaf_gives_each_dir_its_own_first_descendant_when_siblings_follow() {
+        // first/ -> a (index 1); second/ -> b (index 4)
+        let a = target("a");
+        let b = target("b");
+        let rows = vec![dir("first"), leaf(1, &a), dir("second"), leaf(4, &b)];
+        assert_eq!(row_to_leaf_mapping(&rows), vec![1, 1, 4, 4]);
+    }
+
+    #[test]
+    fn list_index_for_row_resolves_through_the_track_and_the_leaf_mapping() {
+        let a = target("a");
+        let b = target("b");
+        // 4-row track: dir, leaf(2), dir, leaf(9) — click the second dir row.
+        let rows = vec![dir("first"), leaf(2, &a), dir("second"), leaf(9, &b)];
+        let track = super::super::scroll::ScrollTrack {
+            track: Rect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 4,
+            },
+            total: rows.len(),
+        };
+        let path_track = PathTreeTrack {
+            scroll: track,
+            row_to_leaf: row_to_leaf_mapping(&rows).into(),
+        };
+        // Row 2 (0-indexed) is the "second" dir; its first descendant leaf is index 9.
+        assert_eq!(path_track.list_index_for_row(2), 9);
     }
 }
