@@ -262,6 +262,14 @@ fn draw_filesystem_block(
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if inner.height < 2 {
+        return;
+    }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let count = (inner.height as usize).min(rows.len());
     for (i, (depth, row)) in rows.iter().take(count).enumerate() {
@@ -396,10 +404,18 @@ fn draw_bulk_actions(
     hit: &mut HitRegistry,
 ) {
     let block = Block::bordered()
-        .title(" Bulk actions ")
+        .title(Span::styled(" Bulk actions ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if inner.height < 2 {
+        return;
+    }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let visible = state.visible_targets();
     let safe = summarize(&visible, |t| t.risk == aikill_core::Risk::Safe);
@@ -500,14 +516,19 @@ fn draw_protected(
     hit: &mut HitRegistry,
 ) {
     let block = Block::bordered()
-        .title(" Protected ")
+        .title(Span::styled(" Protected ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let explain_area = Rect {
         x: inner.x,

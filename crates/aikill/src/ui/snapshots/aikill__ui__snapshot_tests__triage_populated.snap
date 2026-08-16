@@ -26,10 +26,9 @@ expression: render(&state)
 └─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘                                     
                                                                                                                                     
 ┌ Claude Code · what aikill found ─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                                                  │
 │ ▌ [ ] ≣ /home/dev/.claude/projects/-home-dev-code-app/sessions.jsonl  Claude Code conversation transcripts for t…  2d  774.4 MB ◐│
 │   [✓] ◰ /home/dev/.claude/shell-snapshots                             regenerable Claude Code cache/state          1mo  42.9 MB ●│
-│                                                                                                                                  │
-│                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
@@ -41,4 +40,5 @@ expression: render(&state)
 │   [←→] agent   [↑↓] path   [space] mark                                                                                          │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  1-5 layout  ·  ←→ agent  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

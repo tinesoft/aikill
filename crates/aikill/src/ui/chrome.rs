@@ -32,6 +32,7 @@ pub fn split(area: Rect) -> Regions {
             Constraint::Min(3),
             Constraint::Length(1),
             Constraint::Length(1),
+            Constraint::Length(1),
         ],
     )
     .split(area);
@@ -39,7 +40,7 @@ pub fn split(area: Rect) -> Regions {
         header: rows[0],
         body: rows[1],
         key_hints: rows[2],
-        status: rows[3],
+        status: rows[4],
     }
 }
 

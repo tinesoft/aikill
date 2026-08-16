@@ -403,9 +403,14 @@ fn draw_detail_strip(
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     if items.is_empty() {
         frame.render_widget(

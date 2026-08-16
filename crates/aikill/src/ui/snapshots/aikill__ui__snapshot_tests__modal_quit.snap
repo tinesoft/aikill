@@ -5,6 +5,7 @@ expression: render(&state)
   (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                               1/5  Scanner   ◖ dark  ◆ indigo  
 ┌ Targets · sorted by size ↓ ──────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │     agent           path                                             kind       last use   size ↓   share of reclaimable         │
+│                                                                                                                                  │
 │ ▌ [✓]  cursor       …pplication Support/Cursor/CachedExtensionVSIXs  ◰ cache    10d       1.2 GB    ████████████████████████     │
 │   [ ]  claude       …ude/projects/-home-dev-code-app/sessions.jsonl  ≣ sessions 2d       774.4 MB   ████████████████░░░░░░░░     │
 │   [ ]  cursor       … Support/Cursor/User/globalStorage/state.vscdb  ≣ sessions 5d       288.0 MB   ██████░░░░░░░░░░░░░░░░░░     │
@@ -14,19 +15,17 @@ expression: render(&state)
 │   [✓]  claude       /home/dev/.claude/shell-snapshots                ◰ cache    1mo      42.9 MB    █░░░░░░░░░░░░░░░░░░░░░░░     │
 │   [ ]  gemini       /home/dev/.gemini/tmp/proj-slug/logs.json        ⌇ logs     1.1y      3.8 MB    ░░░░░░░░░░░░░░░░░░░░░░░░     │
 │   [ ]  aider        /home/dev/code/app/.aider.chat.history.md        ≣ sessions 7d       605.5 KB   ░░░░░░░░░░░░░░░░░░░░░░░░     │
-│                                                                                                                                  │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
 │▍ /home/dev/Library/Application Support/Cursor/CachedExtensionVSIXs   58 files · 1.2 GB · regenerable Cursor ca   ● safe to delete│
-│                                                                                                                                  │
-└──────────────────────────────────────────┌ Quit ──────────────────────────────────────┐──────────────────────────────────────────┘
-┌ By kind ─────────────────────────────────│Nothing has been deleted yet.               │ Same thing, headless ────────────────────┐
-│≣ sessions     ██████░░░░  1.1 GB         │                                            │$ aikill --safe --yes                     │
-│◰ cache        ██████████  1.8 GB         │[q] quit   [esc] stay                       │moves every Risk::Safe target to trash    │
-│⌇ logs         ░░░░░░░░░░  3.8 MB         │                                            │$ aikill --older-than 90d --json          │
-│⚙ config       ░░░░░░░░░░  0 B            │                                            │dry-run plan as JSON, filtered by age     │
-│▤ rules        ░░░░░░░░░░  0 B            └────────────────────────────────────────────┘                                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
+│                                         ┌ Quit ────────────────────────────────────────┐                                         │
+└─────────────────────────────────────────│                                              │─────────────────────────────────────────┘
+┌ By kind ────────────────────────────────│ Nothing has been deleted yet.                │Same thing, headless ────────────────────┐
+│                                         │                                              │                                         │
+│≣ sessions     ██████░░░░  1.1 GB        │ [q] quit   [esc] stay                        │ aikill --safe --yes                     │
+│◰ cache        ██████████  1.8 GB        │                                              │oves every Risk::Safe target to trash    │
+│⌇ logs         ░░░░░░░░░░  3.8 MB        │                                              │ aikill --older-than 90d --json          │
+│⚙ config       ░░░░░░░░░░  0 B           │                                              │ry-run plan as JSON, filtered by age     │
+│▤ rules        ░░░░░░░░░░  0 B           └──────────────────────────────────────────────┘                                         │
 │                                          ││                                          ││                                          │
 │                                          ││                                          ││                                          │
 │                                          ││                                          ││                                          │
@@ -41,4 +40,5 @@ expression: render(&state)
 │                                          ││                                          ││                                          │
 └──────────────────────────────────────────┘└──────────────────────────────────────────┘└──────────────────────────────────────────┘
  1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  s sort size ↓  ·  S flip dir  ·  / filter  ·  r resca
+                                                                                                                                    
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

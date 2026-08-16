@@ -201,13 +201,18 @@ fn draw_by_agent(
     hit: &mut HitRegistry,
 ) {
     let block = Block::bordered()
-        .title(" By agent ")
+        .title(Span::styled(" By agent ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    if inner.height < 3 {
+    if inner.height < 4 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let now = SystemTime::now();
     // Found-only, like Triage's card grid — not `AppState::all_agent_ids()`'s full 20, per
@@ -340,13 +345,18 @@ fn draw_by_agent(
 
 fn draw_biggest_wins(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palette) {
     let block = Block::bordered()
-        .title(" Biggest wins ")
+        .title(Span::styled(" Biggest wins ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let mut sorted: Vec<&Target> = state.targets.iter().collect();
     sorted.sort_by_key(|t| std::cmp::Reverse(t.size_bytes));
@@ -424,13 +434,18 @@ const STALENESS_BUCKETS: [(&str, u64, u64); 5] = [
 
 fn draw_staleness(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palette) {
     let block = Block::bordered()
-        .title(" Staleness ")
+        .title(Span::styled(" Staleness ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let now = SystemTime::now();
     let day_of = |t: &Target| {

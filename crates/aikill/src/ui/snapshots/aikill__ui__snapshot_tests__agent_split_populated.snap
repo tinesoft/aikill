@@ -4,6 +4,7 @@ expression: render(&state)
 ---
   (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                           2/5  Agent split   ◖ dark  ◆ indigo  
 ┌ Agents ────────────────────────┐┌ Claude Code · 2 paths ─────────────────────────────────────────────────────────────────────────┐
+│                                ││                                                                                                │
 │ ▌  claude  Claude Code  2 paths││ ▌ [ ] ≣ /home/dev/.claude/projects/-home-dev-code-app/sessions.jsonl             2d  774.4 MB ◐│
 │ ▌ ████████░░░░░░       817.3 MB││   [✓] ◰ /home/dev/.claude/shell-snapshots                                        1mo  42.9 MB ●│
 │    codex  OpenAI Codex  0 paths││                                                                                                │
@@ -21,24 +22,23 @@ expression: render(&state)
 │    windsurf  Windsurf   1 paths││                                                                                                │
 │   ███░░░░░░░░░░░       282.3 MB││                                                                                                │
 │    amp  Amp             0 paths││                                                                                                │
-│   ░░░░░░░░░░░░░░            0 B││                                                                                                │
-│    cline  Cline         0 paths││                                                                                                │
 │   ░░░░░░░░░░░░░░            0 B│└────────────────────────────────────────────────────────────────────────────────────────────────┘
-│    zed  Zed             1 paths│┌ Detail ────────────────────────────────────────────────────────────────────────────────────────┐
-│   █░░░░░░░░░░░░░        83.9 MB││/home/dev/.claude/projects/-home-dev-code-app/sessions.jsonl                                    │
-│    goose  Goose         0 paths││                                                                                                │
-│   ░░░░░░░░░░░░░░            0 B││   kind         ≣ sessions                                                                      │
-│    opencode  opencode   0 paths││   size         774.4 MB  ·  342 files                                                          │
-│   ░░░░░░░░░░░░░░            0 B││   last used    2d ago                                                                          │
-│    junie  Junie         0 paths││   verdict      review — contains history                                                       │
+│    cline  Cline         0 paths│┌ Detail ────────────────────────────────────────────────────────────────────────────────────────┐
 │   ░░░░░░░░░░░░░░            0 B││                                                                                                │
-│    devin  Devin         0 paths││   Claude Code conversation transcripts for this project                                        │
+│    zed  Zed             1 paths││/home/dev/.claude/projects/-home-dev-code-app/sessions.jsonl                                    │
+│   █░░░░░░░░░░░░░        83.9 MB││                                                                                                │
+│    goose  Goose         0 paths││   kind         ≣ sessions                                                                      │
+│   ░░░░░░░░░░░░░░            0 B││   size         774.4 MB  ·  342 files                                                          │
+│    opencode  opencode   0 paths││   last used    2d ago                                                                          │
+│   ░░░░░░░░░░░░░░            0 B││   verdict      review — contains history                                                       │
+│    junie  Junie         0 paths││                                                                                                │
+│   ░░░░░░░░░░░░░░            0 B││   Claude Code conversation transcripts for this project                                        │
+│    devin  Devin         0 paths││                                                                                                │
 │   ░░░░░░░░░░░░░░            0 B││                                                                                                │
 │    droid  Factory Droid 0 paths││                                                                                                │
 │   ░░░░░░░░░░░░░░            0 B││                                                                                                │
-│    rovodev  RovoDev     0 paths││                                                                                                │
-│   ░░░░░░░░░░░░░░            0 B││                                                                                                │
-│   + 3 more                     ││   [space] mark   [d] delete   [o] reveal in $EDITOR   [i] ignore rule                          │
+│   + 4 more                     ││   [space] mark   [d] delete   [o] reveal in $EDITOR   [i] ignore rule                          │
 └────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────────────────────────┘
  1-5 layout  ·  ←→ agent  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

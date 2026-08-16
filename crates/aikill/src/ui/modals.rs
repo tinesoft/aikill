@@ -63,7 +63,8 @@ fn centered(area: Rect, width: u16, height: u16) -> Rect {
 }
 
 /// Draws the box (`Clear` + bordered `panel` fill + `accent` border + title), returning its inner
-/// content `Rect`.
+/// content `Rect` inset by 1 row/column on every side — a 1-line padding ring between the border
+/// and whatever the caller renders.
 fn modal_box(frame: &mut Frame, rect: Rect, title: &str, palette: &Palette) -> Rect {
     frame.render_widget(Clear, rect);
     let block = Block::bordered()
@@ -75,7 +76,12 @@ fn modal_box(frame: &mut Frame, rect: Rect, title: &str, palette: &Palette) -> R
         .style(Style::new().bg(palette.panel).fg(palette.fg));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
-    inner
+    Rect {
+        x: inner.x + 1,
+        y: inner.y + 1,
+        width: inner.width.saturating_sub(2),
+        height: inner.height.saturating_sub(2),
+    }
 }
 
 fn key_label(key: &str, label: &str, palette: &Palette) -> Vec<Span<'static>> {
@@ -98,8 +104,8 @@ fn draw_confirm(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palet
 
     let rect = centered(
         area,
-        76,
-        (marked.len() as u16).saturating_add(8).min(area.height),
+        78,
+        (marked.len() as u16).saturating_add(10).min(area.height),
     );
     let inner = modal_box(
         frame,
@@ -167,7 +173,7 @@ fn draw_deleting(
     error_count: u64,
     palette: &Palette,
 ) {
-    let rect = centered(area, 76, 18);
+    let rect = centered(area, 78, 20);
     let inner = modal_box(frame, rect, "Deleting", palette);
 
     let mut lines = vec![Line::from(Span::styled(
@@ -214,7 +220,7 @@ fn draw_deleting(
 }
 
 fn draw_help(frame: &mut Frame, area: Rect, palette: &Palette) {
-    let rect = centered(area, 70, 22);
+    let rect = centered(area, 72, 24);
     let inner = modal_box(frame, rect, "Help", palette);
 
     let groups: [(&str, &[(&str, &str)]); 3] = [
@@ -273,7 +279,7 @@ fn draw_help(frame: &mut Frame, area: Rect, palette: &Palette) {
 }
 
 fn draw_quit(frame: &mut Frame, area: Rect, palette: &Palette) {
-    let rect = centered(area, 46, 7);
+    let rect = centered(area, 48, 9);
     let inner = modal_box(frame, rect, "Quit", palette);
 
     let mut footer = key_label("[q]", "quit", palette);

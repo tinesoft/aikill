@@ -5,6 +5,7 @@ expression: render(&state)
   (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                               1/5  Scanner   ◖ dark  ◆ indigo  
 ┌ Targets · sorted by size ↓ ──────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │     agent           path                                             kind       last use   size ↓   share of reclaimable         │
+│                                                                                                                                  │
 │ ▌ [✓]  cursor       …pplication Support/Cursor/CachedExtensionVSIXs  ◰ cache    10d       1.2 GB    ████████████████████████     │
 │   [ ]  claude       …ude/projects/-home-dev-code-app/sessions.jsonl  ≣ sessions 2d       774.4 MB   ████████████████░░░░░░░░     │
 │   [ ]  cursor       … Support/Cursor/User/globalStorage/state.vscdb  ≣ sessions 5d       288.0 MB   ██████░░░░░░░░░░░░░░░░░░     │
@@ -14,21 +15,19 @@ expression: render(&state)
 │   [✓]  claude       /home/dev/.claude/shell-snapshots                ◰ cache    1mo      42.9 MB    █░░░░░░░░░░░░░░░░░░░░░░░     │
 │   [ ]  gemini       /home/dev/.gemini/tmp/proj-slug/logs.json        ⌇ logs     1.1y      3.8 MB    ░░░░░░░░░░░░░░░░░░░░░░░░     │
 │   [ ]  aider        /home/dev/code/app/.aider.chat.history.md        ≣ sessions 7d       605.5 KB   ░░░░░░░░░░░░░░░░░░░░░░░░     │
-│                                                                                                                                  │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│▍ /home/dev/Library/Application Support/Cursor/CachedExtensionVSIXs   58 files · 1.2 GB · regenerable Cursor ca   ● safe to delete│
-│                           ┌ Delete 2 paths? ─────────────────────────────────────────────────────────┐                           │
-└───────────────────────────│aikill will remove:                                                       │───────────────────────────┘
-┌ By kind ──────────────────│ claude  /home/dev/.claude/shell-snapshots  42.9 MB                       │adless ────────────────────┐
-│≣ sessions     ██████░░░░  │ cursor  /home/dev/Library/Application Support/Cursor/CachedExtensionVSIXs│ --yes                     │
-│◰ cache        ██████████  │                                                                          │k::Safe target to trash    │
-│⌇ logs         ░░░░░░░░░░  │Total 1.2 GB · moved to ~/.aikill/trash, restorable for 7 days            │r-than 90d --json          │
-│⚙ config       ░░░░░░░░░░  │[enter] delete   [b] tar backup first   [esc] cancel                      │ JSON, filtered by age     │
-│▤ rules        ░░░░░░░░░░  │                                                                          │                           │
-│                           │                                                                          │                           │
-│                           └──────────────────────────────────────────────────────────────────────────┘                           │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
+│▍ /home/dev/Library/Applic┌ Delete 2 paths? ───────────────────────────────────────────────────────────┐rsor ca   ● safe to delete│
+│                          │                                                                            │                          │
+└──────────────────────────│ aikill will remove:                                                        │──────────────────────────┘
+┌ By kind ─────────────────│  claude  /home/dev/.claude/shell-snapshots  42.9 MB                        │dless ────────────────────┐
+│                          │  cursor  /home/dev/Library/Application Support/Cursor/CachedExtensionVSIXs │                          │
+│≣ sessions     ██████░░░░ │                                                                            │--yes                     │
+│◰ cache        ██████████ │ Total 1.2 GB · moved to ~/.aikill/trash, restorable for 7 days             │::Safe target to trash    │
+│⌇ logs         ░░░░░░░░░░ │ [enter] delete   [b] tar backup first   [esc] cancel                       │-than 90d --json          │
+│⚙ config       ░░░░░░░░░░ │                                                                            │JSON, filtered by age     │
+│▤ rules        ░░░░░░░░░░ │                                                                            │                          │
+│                          │                                                                            │                          │
+│                          └────────────────────────────────────────────────────────────────────────────┘                          │
 │                                          ││                                          ││                                          │
 │                                          ││                                          ││                                          │
 │                                          ││                                          ││                                          │
@@ -41,4 +40,5 @@ expression: render(&state)
 │                                          ││                                          ││                                          │
 └──────────────────────────────────────────┘└──────────────────────────────────────────┘└──────────────────────────────────────────┘
  1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  s sort size ↓  ·  S flip dir  ·  / filter  ·  r resca
+                                                                                                                                    
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

@@ -118,23 +118,24 @@ fn draw_targets_block(
         Direction::Vertical,
         [
             Constraint::Length(1),
+            Constraint::Length(1),
             Constraint::Min(0),
             Constraint::Length(1),
-            Constraint::Length(2.min(inner.height.saturating_sub(2))),
+            Constraint::Length(2.min(inner.height.saturating_sub(3))),
         ],
     )
     .split(inner);
 
     draw_column_header(frame, sections[0], state, palette);
-    draw_rows(frame, sections[1], state, visible, palette, truecolor, hit);
+    draw_rows(frame, sections[2], state, visible, palette, truecolor, hit);
     frame.render_widget(
         Block::new()
             .borders(Borders::TOP)
             .border_style(Style::new().fg(palette.border)),
-        sections[2],
+        sections[3],
     );
-    if sections[3].height > 0 {
-        draw_detail_strip(frame, sections[3], state, visible, palette);
+    if sections[4].height > 0 {
+        draw_detail_strip(frame, sections[4], state, visible, palette);
     }
 }
 
@@ -408,10 +409,18 @@ fn size_for_kind(state: &AppState, kind: Kind) -> u64 {
 
 fn draw_by_kind(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palette) {
     let block = Block::bordered()
-        .title(" By kind ")
+        .title(Span::styled(" By kind ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if inner.height < 2 {
+        return;
+    }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let max = KINDS
         .iter()
@@ -451,10 +460,18 @@ fn draw_by_kind(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palet
 
 fn draw_scan_scope(frame: &mut Frame, area: Rect, state: &AppState, palette: &Palette) {
     let block = Block::bordered()
-        .title(" Scan scope ")
+        .title(Span::styled(" Scan scope ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if inner.height < 2 {
+        return;
+    }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let adapters = aikill_core::all_adapters().len();
     let lines = [
@@ -485,10 +502,21 @@ fn draw_scan_scope(frame: &mut Frame, area: Rect, state: &AppState, palette: &Pa
 
 fn draw_headless_hint(frame: &mut Frame, area: Rect, palette: &Palette) {
     let block = Block::bordered()
-        .title(" Same thing, headless ")
+        .title(Span::styled(
+            " Same thing, headless ",
+            Style::new().fg(palette.fg),
+        ))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if inner.height < 2 {
+        return;
+    }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let entries = [
         (

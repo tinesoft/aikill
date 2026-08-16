@@ -87,17 +87,19 @@ fn draw_sidebar(
     hit: &mut HitRegistry,
 ) {
     let block = Block::bordered()
-        .title(Span::styled(
-            " Agents ",
-            Style::new().fg(palette.fg).add_modifier(Modifier::BOLD),
-        ))
+        .title(Span::styled(" Agents ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let agents = AppState::all_agent_ids();
     let summaries: Vec<(AgentId, usize, u64)> = agents
@@ -288,9 +290,14 @@ fn draw_item_list(
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
     if items.is_empty() {
         frame.render_widget(
             Paragraph::new(Span::styled(
@@ -399,7 +406,7 @@ fn draw_detail(
     hit: &mut HitRegistry,
 ) {
     let block = Block::bordered()
-        .title(" Detail ")
+        .title(Span::styled(" Detail ", Style::new().fg(palette.fg)))
         .border_style(Style::new().fg(palette.border));
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -407,9 +414,14 @@ fn draw_detail(
     let Some(target) = items.get(state.selection.list_index) else {
         return;
     };
-    if inner.height == 0 {
+    if inner.height < 2 {
         return;
     }
+    let inner = Rect {
+        y: inner.y + 1,
+        height: inner.height - 1,
+        ..inner
+    };
 
     let mut y = inner.y;
     frame.render_widget(
