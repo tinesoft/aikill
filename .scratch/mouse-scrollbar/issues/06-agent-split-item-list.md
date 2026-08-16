@@ -23,3 +23,12 @@ Verify end-to-end: the scroll window itself (selection never scrolls off-screen,
 regression-test style `crates/aikill/src/ui/snapshot_tests.rs`'s `scanner_overflow_shows_scrollbar`
 already established), plus arrow click, bare track click, a full drag sequence, and wheel scroll —
 against an agent with enough targets to overflow the block.
+
+**Inherited from [Agent split's sidebar](04-agent-split-conversion.md)**: that ticket landed first
+among the two Agent-split tickets and, per the map's Notes, claimed mouse-wheel input for the
+sidebar outright (`main.rs`'s `wheel_scroll` special-cases `View::AgentSplit` to nudge the
+sidebar's `agent_index` — today the only scrollable block in that view). This ticket is the one
+that makes Agent split's view have *two* simultaneously-visible scrollable blocks, so it owns
+deciding what wheel scroll does once both are onscreen — same open question [ticket
+07](07-triage-detail-strip.md) inherited from ticket 03 for Triage; document the call here rather
+than re-opening it on the map.

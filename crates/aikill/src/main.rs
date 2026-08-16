@@ -286,11 +286,14 @@ fn run_event_loop(state: &mut app::AppState) -> io::Result<()> {
 /// Which scrollbar shape a held drag is scrubbing — `List` covers every `list_index`-driven block
 /// (Scanner and, per later tickets, Agent split's item list and Triage's detail strip); `PathTree`
 /// carries its own row→leaf mapping since a dragged-over row may be a `Dir` with no `list_index`;
-/// `CardGrid` is Triage's card grid, which windows by row-of-cards against `card_index` instead.
+/// `CardGrid` is Triage's card grid, which windows by row-of-cards against `card_index` instead;
+/// `AgentSidebar` is Agent split's sidebar, which windows by agent against `agent_index` — no
+/// row-of-N grouping needed (one agent per row), so it carries a bare `ScrollTrack` like `List`.
 enum ActiveDrag {
     List(ui::scroll::ScrollTrack),
     PathTree(ui::path_tree::PathTreeTrack),
     CardGrid(ui::triage::CardGridTrack),
+    AgentSidebar(ui::scroll::ScrollTrack),
 }
 
 fn drive_event_loop(
@@ -341,6 +344,10 @@ fn drive_event_loop(
                             scrub_to_card_row(state, &track, mouse.row);
                             drag = Some(ActiveDrag::CardGrid(track));
                         }
+                        Some(ui::hittest::HitAction::ScrubAgentIndex(track)) => {
+                            scrub_to_agent_index(state, &track, mouse.row);
+                            drag = Some(ActiveDrag::AgentSidebar(track));
+                        }
                         other => handle_click(state, other),
                     }
                 }
@@ -357,6 +364,9 @@ fn drive_event_loop(
                         }
                         Some(ActiveDrag::CardGrid(track)) => {
                             scrub_to_card_row(state, track, mouse.row)
+                        }
+                        Some(ActiveDrag::AgentSidebar(track)) => {
+                            scrub_to_agent_index(state, track, mouse.row)
                         }
                         None => {}
                     }
@@ -399,18 +409,29 @@ fn scrub_to_card_row(state: &mut app::AppState, track: &ui::triage::CardGridTrac
     state.select_card_row(track.row_for(row), track.row_width);
 }
 
+/// [`scrub_to_row`]'s counterpart for Agent split's sidebar: maps `row` straight to an
+/// `agent_index` via [`ui::scroll::row_to_index`] — no grid-row grouping needed, unlike
+/// [`scrub_to_card_row`].
+fn scrub_to_agent_index(state: &mut app::AppState, track: &ui::scroll::ScrollTrack, row: u16) {
+    let index = ui::scroll::row_to_index(track.row_in_track(row), track.track.height, track.total);
+    state.select_agent_index(index);
+}
+
 /// Mouse-wheel scroll: nudges whatever this view's primary scrollable selection is by one step.
-/// Every view but Triage nudges `list_index` via [`app::AppState::move_selection`] (already
-/// view-aware, and a no-op on Splash/Overview). Triage is the one view with more than one
-/// scrollable block on screen — its card grid (`card_index`-driven, windowed by row) and, once a
-/// later ticket gives it a scroll window, its detail strip (`list_index`-driven) — so per the
-/// mouse-scrollbar map's Notes this ticket claims wheel for the card grid; deciding whether the
-/// detail strip should contend for it is left to whichever ticket gives that strip its own window.
+/// Most views nudge `list_index` via [`app::AppState::move_selection`] (already view-aware, and a
+/// no-op on Splash/Overview). Triage and Agent split each have more than one scrollable block on
+/// screen, so per the mouse-scrollbar map's Notes each claims wheel for whichever block is
+/// genuinely scrollable *today* (Triage's card grid over its detail strip, which has no scroll
+/// window yet; Agent split's sidebar over its item list, same reason — [ticket
+/// 06](../../../.scratch/mouse-scrollbar/issues/06-agent-split-item-list.md) inherits deciding
+/// what happens once the item list also wants wheel input, mirroring [ticket
+/// 07](../../../.scratch/mouse-scrollbar/issues/07-triage-detail-strip.md)'s inherited job for
+/// Triage's detail strip.
 fn wheel_scroll(state: &mut app::AppState, delta: isize) {
-    if state.view == app::View::Triage {
-        state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW);
-    } else {
-        state.move_selection(delta);
+    match state.view {
+        app::View::Triage => state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW),
+        app::View::AgentSplit => state.move_agent_selection(delta),
+        _ => state.move_selection(delta),
     }
 }
 
@@ -434,11 +455,13 @@ fn handle_click(state: &mut app::AppState, action: Option<ui::hittest::HitAction
         Some(ui::hittest::HitAction::NudgeCardRow(delta)) => {
             state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW)
         }
+        Some(ui::hittest::HitAction::NudgeAgentIndex(delta)) => state.move_agent_selection(delta),
         Some(ui::hittest::HitAction::StatusBarNoop)
         | Some(ui::hittest::HitAction::OpenKeepListEditor)
         | Some(ui::hittest::HitAction::ScrubListIndex(_))
         | Some(ui::hittest::HitAction::ScrubPathTree(_))
         | Some(ui::hittest::HitAction::ScrubCardRow(_))
+        | Some(ui::hittest::HitAction::ScrubAgentIndex(_))
         | None => {}
     }
 }

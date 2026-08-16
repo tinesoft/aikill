@@ -106,6 +106,21 @@ interaction spec above is meant to be complete.
   grid rows over a 2-visible-row window): arrow click + edge clamp, bare track click (top/bottom),
   a full drag sweep, drag-past-edge clamp, and wheel scroll, all read back through the detail
   strip's title text.
+- [Agent split conversion](issues/04-agent-split-conversion.md) — converted the sidebar's `+N
+  more` text hint to the shared scrollbar column, reclaiming its row (17 of 20 agents now visible
+  at the 132x40 reference size, up from 16). Needed **no new `AppState` methods** — the degenerate
+  case held: one agent per sidebar row means `select_agent_index`/`move_agent_selection` (already
+  driving `←`/`→` and row clicks) *are* the jump/nudge transitions, unlike Triage's card grid or
+  Path tree. New `HitAction::NudgeAgentIndex`/`ScrubAgentIndex` (the latter a bare `ScrollTrack`,
+  no `row_width` wrapper needed) plus a `main.rs::AgentSidebar` drag arm. Claimed mouse-wheel for
+  the sidebar outright (same reasoning as ticket 03's card-grid claim) since the item list has no
+  scroll window yet — [ticket 06](issues/06-agent-split-item-list.md) inherits deciding what
+  happens once it wants wheel too. Verified end-to-end via a real pty run (all 20 agents, since the
+  sidebar lists every known agent regardless of found targets): arrow click, up/down; a bare track
+  click; a full drag sweep landing on Trae (the true last agent, proportional across the *full*
+  list — not the 17th agent visible in the window, which this ticket's own first test draft
+  wrongly assumed); drag-past-edge clamp; wheel nudge/undo. `agent_split_populated`'s snapshot
+  updated to match.
 
 ## Not yet specified
 
@@ -118,6 +133,10 @@ enough to resolve without further grilling):
   only scrollable block in Triage's view; its own wheel-step-size question is resolved — one grid
   row), leaving [ticket 07](issues/07-triage-detail-strip.md) to decide what happens once the
   detail strip contends for it too (routing by hover position, ceding it back, or something else).
+  Same shape on Agent split: [ticket 04](issues/04-agent-split-conversion.md) claimed wheel for the
+  sidebar outright for the identical reason, leaving [ticket
+  06](issues/06-agent-split-item-list.md) to decide what happens once the item list contends for
+  it.
 - Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
   ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences
   + `pyte`, ad hoc, not a reusable harness), matching this codebase's prior precedent; ticket 05

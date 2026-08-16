@@ -69,6 +69,17 @@ pub enum HitAction {
     /// Triage's card grid track/thumb: like [`HitAction::ScrubListIndex`], but resolves a row to
     /// the first card in it rather than a `list_index` (see [`super::triage::CardGridTrack`]).
     ScrubCardRow(super::triage::CardGridTrack),
+    /// Agent split's sidebar scrollbar arrow: nudges `agent_index` by one step (`-1` up, `1`
+    /// down) via `AppState::move_agent_selection` — the same transition `←`/`→` already drive on
+    /// this view, since a sidebar row *is* an agent, unlike [`HitAction::NudgeCardRow`]'s
+    /// grid-row grouping.
+    NudgeAgentIndex(isize),
+    /// Agent split's sidebar scrollbar track/thumb: like [`HitAction::ScrubListIndex`], but
+    /// resolves a row straight to an `agent_index` via `AppState::select_agent_index` — no
+    /// grid-row grouping needed (one agent per sidebar row), so a bare [`super::scroll::ScrollTrack`]
+    /// is enough, unlike [`HitAction::ScrubCardRow`]'s `row_width`-carrying
+    /// [`super::triage::CardGridTrack`].
+    ScrubAgentIndex(super::scroll::ScrollTrack),
 }
 
 #[derive(Default)]

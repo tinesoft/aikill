@@ -132,15 +132,16 @@ fn draw_sidebar(
     // stays reachable, and the invariant (selection ⊆ visible) still holds by construction. A
     // deliberate divergence from the mock's literal behavior, flagged here rather than silently
     // taken. Offset math is `super::scroll::window_offset` (same pin-to-trailing-edge shape
-    // Triage/Scanner/Path tree use), just at per-agent granularity; the "+N more" hint below
-    // takes the place of those views' scrollbar glyph, reserving its own row instead of a column.
+    // Triage/Scanner/Path tree use), just at per-agent granularity; the mouse-interactive
+    // scrollbar column (`super::scroll::draw_scrollbar`) replaced the old "+N more" text hint,
+    // reclaiming the row it used to reserve — one column instead, matching every other block.
     let total = summaries.len();
-    let full_capacity = (inner.height / 2) as usize;
-    let scrolls = total > full_capacity;
-    let capacity = if scrolls {
-        (inner.height.saturating_sub(1) / 2).max(1) as usize
+    let capacity = ((inner.height / 2) as usize).max(1);
+    let scrolls = total > capacity;
+    let row_width = if scrolls {
+        inner.width.saturating_sub(1)
     } else {
-        full_capacity
+        inner.width
     };
     let sel = state.selection.agent_index.min(total.saturating_sub(1));
     let offset = super::scroll::window_offset(sel, total, capacity);
@@ -150,7 +151,7 @@ fn draw_sidebar(
         let row_area = Rect {
             x: inner.x,
             y,
-            width: inner.width,
+            width: row_width,
             height: 2,
         };
         let selected = i == state.selection.agent_index;
@@ -178,7 +179,7 @@ fn draw_sidebar(
         } else {
             Style::new().fg(palette.fg)
         };
-        let name_budget = (inner.width as usize)
+        let name_budget = (row_width as usize)
             .saturating_sub(name_col)
             .saturating_sub(count_text.chars().count() + 1);
         line1.pad_to(name_col);
@@ -186,7 +187,7 @@ fn draw_sidebar(
             clip(theme::agent_display_name(*agent), name_budget.max(1)),
             name_style,
         );
-        let count_col = (inner.width as usize).saturating_sub(count_text.chars().count());
+        let count_col = (row_width as usize).saturating_sub(count_text.chars().count());
         line1.pad_to(count_col);
         line1.push(count_text, Style::new().fg(palette.faint));
         frame.render_widget(
@@ -194,7 +195,7 @@ fn draw_sidebar(
             Rect {
                 x: inner.x,
                 y,
-                width: inner.width,
+                width: row_width,
                 height: 1,
             },
         );
@@ -214,7 +215,7 @@ fn draw_sidebar(
             Style::new().fg(palette.border),
         );
         let size_text = crate::format_bytes(*size);
-        let size_col = (inner.width as usize).saturating_sub(size_text.chars().count());
+        let size_col = (row_width as usize).saturating_sub(size_text.chars().count());
         line2.pad_to(size_col);
         line2.push(
             size_text,
@@ -225,7 +226,7 @@ fn draw_sidebar(
             Rect {
                 x: inner.x,
                 y: y + 1,
-                width: inner.width,
+                width: row_width,
                 height: 1,
             },
         );
@@ -234,27 +235,28 @@ fn draw_sidebar(
     }
 
     if scrolls {
-        let hidden_above = offset;
-        let hidden_below = total - offset - capacity;
-        let text = match (hidden_above, hidden_below) {
-            (0, below) => format!("+ {below} more"),
-            (above, 0) => format!("+ {above} more ↑"),
-            (above, below) => format!("↑ {above} · {below} more ↓"),
-        };
-        let y = inner.y + (capacity as u16) * 2;
-        if y < inner.y + inner.height {
-            let row_area = Rect {
-                x: inner.x,
-                y,
-                width: inner.width,
-                height: 1,
-            };
-            let mut row = RowBuilder::new();
-            row.pad_to(3);
-            row.push(text, Style::new().fg(palette.faint));
-            frame.render_widget(Paragraph::new(row.line()), row_area);
-        }
+        super::scroll::draw_scrollbar(frame, inner, offset, total, capacity, palette);
+        register_sidebar_hits(hit, inner, total, capacity);
     }
+}
+
+/// Registers the sidebar scrollbar's arrow/track hit regions, matching the glyphs
+/// [`super::scroll::draw_scrollbar`] draws over the same `area` — a no-op via
+/// [`super::scroll::hit_regions`] when every agent already fits. Not [`super::scroll::register_hits`]:
+/// that drives `list_index`, but the sidebar windows by agent against `agent_index` instead. Unlike
+/// [`super::triage::register_grid_hits`], no `row_width` grouping is needed — one agent per
+/// sidebar row, so a bare [`super::scroll::ScrollTrack`] resolves a row straight to an
+/// `agent_index`.
+fn register_sidebar_hits(hit: &mut HitRegistry, area: Rect, total: usize, capacity: usize) {
+    let Some((up, down, track)) = super::scroll::hit_regions(area, total, capacity) else {
+        return;
+    };
+    hit.register(up, HitAction::NudgeAgentIndex(-1));
+    hit.register(down, HitAction::NudgeAgentIndex(1));
+    hit.register(
+        track,
+        HitAction::ScrubAgentIndex(super::scroll::ScrollTrack { track, total }),
+    );
 }
 
 fn clip(text: &str, max: usize) -> String {
