@@ -1,11 +1,11 @@
 Type: task
 Status: open
-Blocked by: 01, 02, 03, 04
+Blocked by: 01, 02, 03, 04, 06, 07
 
 ## Question
 
 Decide and build a testing strategy for the mouse-scrollbar interactions (arrow click, track
-click, drag, wheel scroll) across all four views, mirroring how the original build's
+click, drag, wheel scroll) across all six blocks, mirroring how the original build's
 [`.scratch/aikill/issues/44-testing-strategy.md`](../../aikill/issues/44-testing-strategy.md)
 centralized its approach only after every screen existed, rather than each view ticket deciding
 its own.
