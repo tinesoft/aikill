@@ -11,6 +11,8 @@ use time::OffsetDateTime;
 
 mod app;
 mod config;
+#[cfg(test)]
+mod test_fixtures;
 mod theme;
 mod trash;
 mod ui;

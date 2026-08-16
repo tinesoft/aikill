@@ -176,6 +176,80 @@ fn orphan_status_for_sanitized(sanitized: &str, known_projects: &[String]) -> Or
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
+
+    fn fixture_home(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "aikill-core-fixture-claude-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Exercises `scan()` against a real on-disk fixture tree — not just the pure helper
+    /// functions below — proving the filesystem-walk parsing itself, per [Testing
+    /// strategy](../../../../.scratch/aikill/issues/44-testing-strategy.md)'s Q4.
+    #[test]
+    fn scan_real_fixture_tree_emits_expected_targets() {
+        let home = fixture_home("scan");
+        let root = home.join(".claude");
+
+        // A regenerable cache subdir -> Kind::Cache, Risk::Safe.
+        std::fs::create_dir_all(root.join("shell-snapshots")).unwrap();
+        std::fs::write(root.join("shell-snapshots/entry.log"), b"snapshot").unwrap();
+
+        // A project whose recorded path still exists on disk -> Risk::Review, NotOrphaned.
+        let project_path = home.join("code/my-app");
+        std::fs::create_dir_all(&project_path).unwrap();
+        let sanitized = sanitize(&project_path.to_string_lossy());
+        let project_sessions = root.join("projects").join(&sanitized);
+        std::fs::create_dir_all(&project_sessions).unwrap();
+        std::fs::write(project_sessions.join("session.jsonl"), b"{}").unwrap();
+
+        // Live config -> Kind::Config, Risk::Keep.
+        std::fs::write(root.join("settings.json"), b"{}").unwrap();
+
+        std::fs::write(
+            home.join(".claude.json"),
+            format!(
+                r#"{{"projects":{{"{}":{{}}}}}}"#,
+                project_path.to_string_lossy().replace('\\', "\\\\")
+            ),
+        )
+        .unwrap();
+
+        let (tx, rx) = mpsc::channel();
+        ClaudeAdapter.scan(&home, &tx).unwrap();
+        drop(tx);
+        let targets: Vec<Target> = rx.into_iter().collect();
+
+        let cache = targets
+            .iter()
+            .find(|t| t.path == root.join("shell-snapshots"))
+            .expect("cache target");
+        assert_eq!(cache.risk, Risk::Safe);
+        assert_eq!(cache.kind, Kind::Cache);
+        assert_eq!(cache.orphaned, OrphanStatus::NotApplicable);
+
+        let sessions = targets
+            .iter()
+            .find(|t| t.path == project_sessions)
+            .expect("session target");
+        assert_eq!(sessions.risk, Risk::Review);
+        assert_eq!(sessions.kind, Kind::Sessions);
+        assert_eq!(sessions.orphaned, OrphanStatus::NotOrphaned);
+
+        let settings = targets
+            .iter()
+            .find(|t| t.path == root.join("settings.json"))
+            .expect("settings target");
+        assert_eq!(settings.risk, Risk::Keep);
+        assert_eq!(settings.kind, Kind::Config);
+
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     #[test]
     fn sanitize_replaces_non_alphanumerics() {

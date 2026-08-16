@@ -1,0 +1,44 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+expression: render(&state)
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                                5/5  Triage   ◖ dark  ◆ indigo  
+┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌─────────────────────────────┐     
+│  claude                     │ │  copilot                    │ │  cursor                     │ │  gemini                     │     
+│                             │ │                             │ │                             │ │                             │     
+│ Claude Code                 │ │ GitHub Copilot              │ │ Cursor                      │ │ Gemini CLI                  │     
+│                             │ │                             │ │                             │ │                             │     
+│ 817.3 MB · 2 paths          │ │ 286.1 MB · 1 paths          │ │ 1.4 GB · 2 paths            │ │ 3.8 MB · 1 paths            │     
+│ █░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ██████████████████████░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │     
+│ last used 2d ago            │ │ last used 2mo ago           │ │ last used 5d ago            │ │ last used 1.1y ago          │     
+│ ⌫ 1 marked                  │ │ nothing marked              │ │ ⌫ 1 marked                  │ │ nothing marked              │     
+└─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘     
+                                                                                                                                    
+┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌─────────────────────────────┐                                     
+│  aider                      │ │  windsurf                   │ │  zed                        │                                     
+│                             │ │                             │ │                             │                                     
+│ Aider                       │ │ Windsurf                    │ │ Zed                         │                                     
+│                             │ │                             │ │                             │                                     
+│ 605.5 KB · 1 paths          │ │ 282.3 MB · 1 paths          │ │ 83.9 MB · 1 paths           │                                     
+│ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │                                     
+│ last used 7d ago            │ │ last used 4mo ago           │ │ last used 15d ago           │                                     
+│ nothing marked              │ │ nothing marked              │ │ nothing marked              │                                     
+└─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘                                     
+                                                                                                                                    
+┌ Claude Code · what aikill found ─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ▌ [ ] ≣ /home/dev/.claude/projects/-home-dev-code-app/sessions.jsonl  Claude Code conversation transcripts for t…  2d  774.4 MB ◐│
+│   [✓] ◰ /home/dev/.claude/shell-snapshots                             regenerable Claude Code cache/state          1mo  42.9 MB ●│
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│   [←→] agent   [↑↓] path   [space] mark                                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ 1-5 layout  ·  ←→ agent  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+ ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

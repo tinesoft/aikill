@@ -13,6 +13,8 @@ pub mod modals;
 pub mod overview;
 pub mod path_tree;
 pub mod scanner;
+#[cfg(test)]
+mod snapshot_tests;
 pub mod splash;
 pub mod triage;
 

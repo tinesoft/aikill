@@ -1,0 +1,44 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+expression: render(&state)
+---
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                               ╭───────────╮                                                        
+                                                       ─────┤  ◉  ▲  ◉  ├─────                                                      
+                                                               │   ▁▁▁▁▁   │                                                        
+                                                               ╰─────┬─────╯                                                        
+                                                                                                                                    
+                                                             a i k i l l                                                            
+                                                                                                                                    
+                            find & kill the config, cache and session folders your AI agents left behind                            
+                                                                                                                                    
+                                                                                                                                    
+                                ██████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  42%                               
+                                                                                                                                    
+                     ✓  claude  /home/dev/.claude/shell-snapshots                                                                   
+                     ⏵  windsurf  /home/dev/.codeium/windsurf/ws-browser                                                            
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                                                                                                    
+                                                            esc skip scan

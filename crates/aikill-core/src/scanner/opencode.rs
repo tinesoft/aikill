@@ -178,10 +178,110 @@ fn db_orphan_status(db_path: &Path) -> OrphanStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
 
     #[test]
     fn db_orphan_status_unknown_when_db_missing() {
         let path = std::env::temp_dir().join("aikill-opencode-test-missing.db");
         assert_eq!(db_orphan_status(&path), OrphanStatus::Unknown);
+    }
+
+    fn fixture_home(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "aikill-core-fixture-opencode-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Exercises `scan()` against a real on-disk fixture tree under the default XDG fallback
+    /// paths, including a real SQLite `opencode.db` with a `project` table (`db_orphan_status`'s
+    /// real query) — not just the trait shape — per [Testing
+    /// strategy](../../../../.scratch/aikill/issues/44-testing-strategy.md)'s Q4. Assumes
+    /// `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME` are unset in the test
+    /// environment (true of this dev machine and default GitHub Actions runners) — the same
+    /// assumption `scan()`'s own fallback path already makes in production.
+    #[test]
+    fn scan_real_fixture_tree_emits_expected_targets() {
+        let home = fixture_home("scan");
+
+        let data_root = home.join(".local/share/opencode");
+        std::fs::create_dir_all(&data_root).unwrap();
+        std::fs::write(data_root.join("auth.json"), b"{}").unwrap();
+
+        let project_dir = home.join("code/my-project");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        let db_path = data_root.join("opencode.db");
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute("CREATE TABLE project (worktree TEXT)", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO project (worktree) VALUES (?1)",
+            [project_dir.to_string_lossy().to_string()],
+        )
+        .unwrap();
+        drop(conn);
+
+        std::fs::create_dir_all(data_root.join("storage")).unwrap();
+        std::fs::create_dir_all(data_root.join("log")).unwrap();
+        std::fs::create_dir_all(data_root.join("repos")).unwrap();
+
+        let config_root = home.join(".config/opencode");
+        std::fs::create_dir_all(&config_root).unwrap();
+
+        let bin_dir = home.join(".cache/opencode/bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+
+        let state_root = home.join(".local/state/opencode");
+        std::fs::create_dir_all(&state_root).unwrap();
+
+        let (tx, rx) = mpsc::channel();
+        OpencodeAdapter.scan(&home, &tx).unwrap();
+        drop(tx);
+        let targets: Vec<Target> = rx.into_iter().collect();
+
+        let auth = targets
+            .iter()
+            .find(|t| t.path == data_root.join("auth.json"))
+            .expect("auth target");
+        assert_eq!(auth.risk, Risk::Keep);
+        assert_eq!(auth.kind, Kind::Config);
+
+        let db = targets
+            .iter()
+            .find(|t| t.path == db_path)
+            .expect("db target");
+        assert_eq!(db.risk, Risk::Review);
+        assert_eq!(db.kind, Kind::Sessions);
+        assert_eq!(db.orphaned, OrphanStatus::NotOrphaned);
+
+        let storage = targets
+            .iter()
+            .find(|t| t.path == data_root.join("storage"))
+            .expect("storage target");
+        assert_eq!(storage.orphaned, OrphanStatus::Unknown);
+
+        let config = targets
+            .iter()
+            .find(|t| t.path == config_root)
+            .expect("config target");
+        assert_eq!(config.risk, Risk::Keep);
+
+        let bin = targets
+            .iter()
+            .find(|t| t.path == bin_dir)
+            .expect("bin target");
+        assert_eq!(bin.risk, Risk::Safe);
+        assert_eq!(bin.kind, Kind::Cache);
+
+        let state = targets
+            .iter()
+            .find(|t| t.path == state_root)
+            .expect("state target");
+        assert_eq!(state.risk, Risk::Safe);
+
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

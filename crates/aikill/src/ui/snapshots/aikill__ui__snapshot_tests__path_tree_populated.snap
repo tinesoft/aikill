@@ -1,0 +1,44 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+expression: render(&state)
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                             3/5  Path tree   ◖ dark  ◆ indigo  
+┌ Filesystem · /home/dev (1 roots, 9 targets) ───────────────────────────────────┐┌ Bulk actions ──────────────────────────────────┐
+│▾ .claude  claude                                                       817.3 MB││[A] mark everything tagged ● safe               │
+│   ▾ projects  claude                                                   774.4 MB││  5 paths · 1.8 GB                              │
+│      ▾ -home-dev-code-app  claude                                      774.4 MB││[C] mark caches & indexes only                  │
+│         ├─ [ ] ≣ sessions.jsonl                                  2d  774.4 MB ◐││  4 paths · 1.8 GB                              │
+│   ├─ [✓] ◰ shell-snapshots                                       1mo  42.9 MB ●││[S] mark session transcripts                    │
+│▾ .codeium  windsurf                                                    282.3 MB││  4 paths · 1.1 GB                              │
+│   ▾ windsurf  windsurf                                                 282.3 MB││[O] mark orphans (repo gone)                    │
+│      ├─ [ ] ◰ ws-browser                                        4mo  282.3 MB ●││  2 paths · 291.8 MB                            │
+│▾ .copilot  copilot                                                     286.1 MB││[N] clear all marks                             │
+│   ├─ [ ] ◰ bin                                                  2mo  286.1 MB ●││                                                │
+│▾ .gemini  gemini                                                         3.8 MB││                                                │
+│   ▾ tmp  gemini                                                          3.8 MB││                                                │
+│      ▾ proj-slug  gemini                                                 3.8 MB│└────────────────────────────────────────────────┘
+│         ├─ [ ] ⌇ logs.json                                       1.1y  3.8 MB ●│┌ Protected ─────────────────────────────────────┐
+│▾ .local  zed                                                            83.9 MB││aikill never touches paths matching your        │
+│   ▾ share  zed                                                          83.9 MB││keep-list.                                      │
+│      ▾ zed  zed                                                         83.9 MB││+ add pattern  [k]                              │
+│         ├─ [ ] ≣ threads.db                                      15d  83.9 MB ◐││                                                │
+│▾ Library  cursor                                                         1.4 GB││                                                │
+│   ▾ Application Support  cursor                                          1.4 GB││                                                │
+│      ▾ Cursor  cursor                                                    1.4 GB││                                                │
+│         ▾ User  cursor                                                 288.0 MB││                                                │
+│            ▾ globalStorage  cursor                                     288.0 MB││                                                │
+│               ├─ [ ] ≣ state.vscdb                               5d  288.0 MB ◐││                                                │
+│         ├─ [✓] ◰ CachedExtensionVSIXs                             10d  1.2 GB ●││                                                │
+│▾ code  aider                                                           605.5 KB││                                                │
+│   ▾ app  aider                                                         605.5 KB││                                                │
+│      ├─ [ ] ≣ .aider.chat.history.md                             7d  605.5 KB ★││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+│                                                                                ││                                                │
+└────────────────────────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
+ 1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  / filter  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+ ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

@@ -176,3 +176,93 @@ fn chat_db_note(state_db: &Path) -> String {
         Err(_) => default_note,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    fn fixture_home(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "aikill-core-fixture-cursor-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Exercises `scan()` against a real on-disk fixture tree, including a real SQLite
+    /// `state.vscdb` (`chat_db_note`'s `COUNT(*)` query) and a real `workspace.json` — not just
+    /// the trait shape — per [Testing strategy](../../../../.scratch/aikill/issues/44-testing-strategy.md)'s
+    /// Q4.
+    #[test]
+    fn scan_real_fixture_tree_emits_expected_targets() {
+        let home = fixture_home("scan");
+        let base = cursor_base(&home);
+
+        std::fs::create_dir_all(base.join("Cache")).unwrap();
+        std::fs::write(base.join("Cache/entry.bin"), b"data").unwrap();
+
+        let global_storage = base.join("User/globalStorage");
+        std::fs::create_dir_all(&global_storage).unwrap();
+        let db_path = global_storage.join("state.vscdb");
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute("CREATE TABLE cursorDiskKV (key TEXT, value BLOB)", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO cursorDiskKV (key, value) VALUES ('a', 'x')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO cursorDiskKV (key, value) VALUES ('b', 'y')",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+
+        let project_dir = home.join("code/my-project");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        let workspace_storage = base.join("User/workspaceStorage/abc123");
+        std::fs::create_dir_all(&workspace_storage).unwrap();
+        std::fs::write(
+            workspace_storage.join("workspace.json"),
+            format!(r#"{{"folder":"file://{}"}}"#, project_dir.to_string_lossy()),
+        )
+        .unwrap();
+
+        let (tx, rx) = mpsc::channel();
+        CursorAdapter.scan(&home, &tx).unwrap();
+        drop(tx);
+        let targets: Vec<Target> = rx.into_iter().collect();
+
+        let cache = targets
+            .iter()
+            .find(|t| t.path == base.join("Cache"))
+            .expect("cache target");
+        assert_eq!(cache.risk, Risk::Safe);
+        assert_eq!(cache.kind, Kind::Cache);
+
+        let chat = targets
+            .iter()
+            .find(|t| t.path == db_path)
+            .expect("chat db target");
+        assert_eq!(chat.risk, Risk::Review);
+        assert_eq!(chat.orphaned, OrphanStatus::NotApplicable);
+        assert!(
+            chat.note.contains("2 stored entries"),
+            "note: {}",
+            chat.note
+        );
+
+        let workspace = targets
+            .iter()
+            .find(|t| t.path == workspace_storage)
+            .expect("workspace target");
+        assert_eq!(workspace.orphaned, OrphanStatus::NotOrphaned);
+        assert_eq!(workspace.risk, Risk::Safe);
+
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
