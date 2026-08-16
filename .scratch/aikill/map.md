@@ -578,15 +578,26 @@ approach (verify via real pty runs instead, matching ticket 38's precedent).
   This was the map's last ratatui screen ticket. All five main views plus splash and modals now
   exist — the scanner, model layer, config/trash mechanics, CLI, and every screen this map's
   Destination named are built. What's left is entirely in **Not yet specified** below.
+- [Testing strategy](issues/44-testing-strategy.md) — `insta` (new dev-only dependency) for
+  ratatui `TestBackend` snapshot tests, one populated-state render per view/modal (10 total:
+  Splash + 5 main views + 4 modals) comparing plain cell-symbol text only (never color, so
+  `COLORTERM`-independent); a shared `Target`/`AppState` fixture builder at
+  `crates/aikill/src/test_fixtures.rs`; real on-disk fixture-tree tests added to the 3
+  reference-family scanner adapters (Claude/Cursor/opencode) — the other 17 stay covered by their
+  existing trait-shape tests, per the map's own "mechanical ports" framing; 3 new binary-level CLI
+  integration tests (`crates/aikill/tests/cli.rs`, hand-rolled `std::process::Command`, no
+  `assert_cmd`) covering a dry-run plan, an empty `restore --list`, and a full delete→trash→restore
+  round trip against a fixture `--root`. No CI changes needed — confirmed `ci.yml`'s existing Test
+  job already runs `cargo test` across the whole workspace. Full `cargo`/Nx pipeline green (24
+  `aikill-core` tests, 92 `aikill` unit+snapshot tests, 3 new CLI integration tests). This was the
+  last item this map's Notes and Destination called for. Nothing committed — left for the user to
+  review.
 
 ## Not yet specified
 
-Every piece of architecture, screen, and mechanic this map's Notes and Destination called out has
-now been decided and built. What remains genuinely unspecified:
+Every piece of architecture, screen, mechanic, and now testing strategy this map's Notes and
+Destination called out has been decided and built. What remains genuinely unspecified:
 
-- **Testing strategy** (ratatui `TestBackend` snapshot tests across all 5 views — deferred by every
-  screen ticket since 39, now that real rendered output exists to snapshot — scanner fixtures, CLI
-  integration tests).
 - **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
   spectatui's docs once the tool is real.
 
