@@ -92,6 +92,20 @@ interaction spec above is meant to be complete.
   `row → list_index` mapping. Verified with 5 new unit tests plus a real pty run against a
   two-level-nested fixture (`.claude` → `projects` → 35 leaves, plus a sibling leaf), sweeping
   every track row for both bare-click and full-drag, both edge clamps, and wheel scroll.
+- [Triage's card grid](issues/03-triage-card-grid.md) — repeated ticket 01's pattern at
+  row-of-cards granularity: `AppState` gained `select_card_row`/`nudge_card_row`
+  (`row_width`-parameterized, not hardcoded to 4 — that's UI layout knowledge, now
+  `ui/triage.rs::CARDS_PER_ROW`); new `HitAction::NudgeCardRow`/`ScrubCardRow` variants since a
+  grid row isn't a `list_index`. Decided the two questions this ticket left open: wheel scroll
+  steps by one **row** (4 cards), matching the scrollbar's own row-windowed geometry rather than
+  keyboard `↑`/`↓` (which turned out to drive the *detail strip* on Triage, not cards at all — a
+  false tie-breaker); and, since this ticket landed before [Triage's detail
+  strip](issues/07-triage-detail-strip.md), it claims mouse-wheel input for the card grid outright
+  (today the only scrollable block in Triage's view), leaving ticket 07 to decide what happens
+  once the detail strip also wants it. Verified end-to-end via a real pty run (9-agent fixture, 3
+  grid rows over a 2-visible-row window): arrow click + edge clamp, bare track click (top/bottom),
+  a full drag sweep, drag-past-edge clamp, and wheel scroll, all read back through the detail
+  strip's title text.
 
 ## Not yet specified
 
@@ -99,12 +113,11 @@ Nothing structural. A few implementation-level judgment calls are deliberately l
 ticket to decide and document inline rather than pre-sliced into their own tickets (each is narrow
 enough to resolve without further grilling):
 
-- Which block owns wheel-scroll input when more than one scrollable block is visible at once —
-  [ticket 01](issues/01-shared-mechanism-scanner-reference.md) wired wheel handling but, since
-  Scanner has only one scrollable block, didn't need to decide this; deferred to whichever of
-  [ticket 03](issues/03-triage-card-grid.md)/[ticket 07](issues/07-triage-detail-strip.md) (Triage
-  has both a card grid and a detail strip visible at once) lands second.
-- Whether wheel scroll on Triage's grid steps by one card or one row of cards (ticket 03).
+- Which block owns wheel-scroll input once Triage's detail strip also has a scroll window —
+  [ticket 03](issues/03-triage-card-grid.md) claimed wheel for the card grid outright (today the
+  only scrollable block in Triage's view; its own wheel-step-size question is resolved — one grid
+  row), leaving [ticket 07](issues/07-triage-detail-strip.md) to decide what happens once the
+  detail strip contends for it too (routing by hover position, ceding it back, or something else).
 - Whether drag/click sequences need live-pty verification or direct-call tests are sufficient —
   ticket 01 verified its own reference case with a real pty run (`pty.fork()` + SGR mouse sequences
   + `pyte`, ad hoc, not a reusable harness), matching this codebase's prior precedent; ticket 05

@@ -61,6 +61,14 @@ pub enum HitAction {
     /// which has no `list_index` of its own — carries the frame's row→leaf mapping (see
     /// [`super::path_tree::PathTreeTrack`]) so a `Dir`-row click still resolves to a real target.
     ScrubPathTree(super::path_tree::PathTreeTrack),
+    /// Triage's card grid scrollbar arrow: nudges `card_index` by one grid row (`-1` up, `1`
+    /// down), landing on that row's first card, via `AppState::nudge_card_row`. Its own variant
+    /// rather than a reuse of [`HitAction::NudgeListIndex`] since the grid windows by row-of-cards
+    /// against `card_index`, not `list_index`.
+    NudgeCardRow(isize),
+    /// Triage's card grid track/thumb: like [`HitAction::ScrubListIndex`], but resolves a row to
+    /// the first card in it rather than a `list_index` (see [`super::triage::CardGridTrack`]).
+    ScrubCardRow(super::triage::CardGridTrack),
 }
 
 #[derive(Default)]

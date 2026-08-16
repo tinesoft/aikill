@@ -526,6 +526,34 @@ impl AppState {
         self.selection.list_index = 0;
     }
 
+    /// Triage's card grid scrollbar track/thumb: jumps to the first (leftmost) card of grid `row`
+    /// (`row_width` cards wide), per the mouse-scrollbar map's grouped-row rule — a drag/click
+    /// landing on a row selects the first item in it. Delegates to
+    /// [`Self::select_card_index`] for the clamp (a trailing partial row still resolves to the
+    /// last real card) and the `list_index` reset.
+    pub fn select_card_row(&mut self, row: usize, row_width: usize) {
+        if row_width == 0 {
+            return;
+        }
+        self.select_card_index(row * row_width);
+    }
+
+    /// Triage's card grid scrollbar arrows and wheel scroll: nudges the selection by one grid row
+    /// (`row_width` cards), landing on that row's first (leftmost) card — matches the scrollbar's
+    /// own row-windowed geometry (`total_rows`/`visible_rows` in `ui::scroll::window_offset`
+    /// are rows, not cards), so a single nudge advances the window by one row the same way
+    /// [`Self::move_selection`]'s `NudgeListIndex` advances a flat list by one item.
+    pub fn nudge_card_row(&mut self, delta: isize, row_width: usize) {
+        if row_width == 0 {
+            return;
+        }
+        let len = self.agents_with_targets().len();
+        let total_rows = len.div_ceil(row_width).max(1);
+        let current_row = self.selection.card_index / row_width;
+        let next_row = move_bounded(current_row, delta, total_rows);
+        self.select_card_row(next_row, row_width);
+    }
+
     /// Re-clamps every selection cursor to its view's current item count. Called after anything
     /// that can shrink a list: a view switch, a filter change, or a delete.
     fn clamp_selection(&mut self) {
@@ -1334,6 +1362,67 @@ mod tests {
         state.select_card_index(9);
 
         assert_eq!(state.selection.card_index, 0, "only 1 agent found");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn select_card_row_selects_the_rows_first_card() {
+        let dir = unique_temp_dir("select-card-row");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![
+            target(AgentId::Claude, "/a", Risk::Safe, 10),
+            target(AgentId::Codex, "/b", Risk::Safe, 10),
+            target(AgentId::Copilot, "/c", Risk::Safe, 10),
+            target(AgentId::Cursor, "/d", Risk::Safe, 10),
+            target(AgentId::Gemini, "/e", Risk::Safe, 10),
+        ];
+        state.selection.list_index = 3; // any stale value — must reset
+
+        state.select_card_row(1, 2); // row 1 of a 2-wide grid: cards [2, 3]
+
+        assert_eq!(state.selection.card_index, 2);
+        assert_eq!(state.selection.list_index, 0);
+
+        state.select_card_row(2, 2); // row 2 is the partial trailing row: card [4] only
+
+        assert_eq!(
+            state.selection.card_index, 4,
+            "row*row_width past the last card clamps to it"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn nudge_card_row_moves_by_one_row_and_clamps_at_the_edges() {
+        let dir = unique_temp_dir("nudge-card-row");
+        let mut state = fixture_state(&dir);
+        state.view = View::Triage;
+        state.targets = vec![
+            target(AgentId::Claude, "/a", Risk::Safe, 10),
+            target(AgentId::Codex, "/b", Risk::Safe, 10),
+            target(AgentId::Copilot, "/c", Risk::Safe, 10),
+            target(AgentId::Cursor, "/d", Risk::Safe, 10),
+            target(AgentId::Gemini, "/e", Risk::Safe, 10),
+        ];
+        state.selection.card_index = 0; // row 0
+
+        state.nudge_card_row(1, 2);
+        assert_eq!(state.selection.card_index, 2, "row 0 -> row 1's first card");
+
+        state.nudge_card_row(1, 2);
+        assert_eq!(
+            state.selection.card_index, 4,
+            "row 1 -> row 2 (the partial trailing row)"
+        );
+
+        state.nudge_card_row(1, 2);
+        assert_eq!(state.selection.card_index, 4, "already at the last row");
+
+        state.nudge_card_row(-5, 2);
+        assert_eq!(state.selection.card_index, 0, "clamps at the first row");
 
         let _ = fs::remove_dir_all(&dir);
     }

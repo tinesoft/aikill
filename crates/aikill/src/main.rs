@@ -285,10 +285,12 @@ fn run_event_loop(state: &mut app::AppState) -> io::Result<()> {
 
 /// Which scrollbar shape a held drag is scrubbing — `List` covers every `list_index`-driven block
 /// (Scanner and, per later tickets, Agent split's item list and Triage's detail strip); `PathTree`
-/// carries its own row→leaf mapping since a dragged-over row may be a `Dir` with no `list_index`.
+/// carries its own row→leaf mapping since a dragged-over row may be a `Dir` with no `list_index`;
+/// `CardGrid` is Triage's card grid, which windows by row-of-cards against `card_index` instead.
 enum ActiveDrag {
     List(ui::scroll::ScrollTrack),
     PathTree(ui::path_tree::PathTreeTrack),
+    CardGrid(ui::triage::CardGridTrack),
 }
 
 fn drive_event_loop(
@@ -335,6 +337,10 @@ fn drive_event_loop(
                             state.select_list_index(track.list_index_for_row(mouse.row));
                             drag = Some(ActiveDrag::PathTree(track));
                         }
+                        Some(ui::hittest::HitAction::ScrubCardRow(track)) => {
+                            scrub_to_card_row(state, &track, mouse.row);
+                            drag = Some(ActiveDrag::CardGrid(track));
+                        }
                         other => handle_click(state, other),
                     }
                 }
@@ -348,6 +354,9 @@ fn drive_event_loop(
                         Some(ActiveDrag::List(track)) => scrub_to_row(state, track, mouse.row),
                         Some(ActiveDrag::PathTree(track)) => {
                             state.select_list_index(track.list_index_for_row(mouse.row));
+                        }
+                        Some(ActiveDrag::CardGrid(track)) => {
+                            scrub_to_card_row(state, track, mouse.row)
                         }
                         None => {}
                     }
@@ -363,12 +372,12 @@ fn drive_event_loop(
                 crossterm::event::Event::Mouse(mouse)
                     if mouse.kind == crossterm::event::MouseEventKind::ScrollUp =>
                 {
-                    state.move_selection(-1);
+                    wheel_scroll(state, -1);
                 }
                 crossterm::event::Event::Mouse(mouse)
                     if mouse.kind == crossterm::event::MouseEventKind::ScrollDown =>
                 {
-                    state.move_selection(1);
+                    wheel_scroll(state, 1);
                 }
                 _ => {}
             }
@@ -382,6 +391,27 @@ fn drive_event_loop(
 fn scrub_to_row(state: &mut app::AppState, track: &ui::scroll::ScrollTrack, row: u16) {
     let index = ui::scroll::row_to_index(track.row_in_track(row), track.track.height, track.total);
     state.select_list_index(index);
+}
+
+/// [`scrub_to_row`]'s counterpart for Triage's card grid: maps `row` to a grid row via
+/// [`ui::triage::CardGridTrack::row_for`] and selects that row's first card.
+fn scrub_to_card_row(state: &mut app::AppState, track: &ui::triage::CardGridTrack, row: u16) {
+    state.select_card_row(track.row_for(row), track.row_width);
+}
+
+/// Mouse-wheel scroll: nudges whatever this view's primary scrollable selection is by one step.
+/// Every view but Triage nudges `list_index` via [`app::AppState::move_selection`] (already
+/// view-aware, and a no-op on Splash/Overview). Triage is the one view with more than one
+/// scrollable block on screen — its card grid (`card_index`-driven, windowed by row) and, once a
+/// later ticket gives it a scroll window, its detail strip (`list_index`-driven) — so per the
+/// mouse-scrollbar map's Notes this ticket claims wheel for the card grid; deciding whether the
+/// detail strip should contend for it is left to whichever ticket gives that strip its own window.
+fn wheel_scroll(state: &mut app::AppState, delta: isize) {
+    if state.view == app::View::Triage {
+        state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW);
+    } else {
+        state.move_selection(delta);
+    }
 }
 
 /// Resolves one left-click against whatever the hit-test registry captured on the frame just
@@ -401,10 +431,14 @@ fn handle_click(state: &mut app::AppState, action: Option<ui::hittest::HitAction
         Some(ui::hittest::HitAction::ToggleMarkSelected) => state.toggle_mark_selected(),
         Some(ui::hittest::HitAction::OpenDeleteConfirm) => state.open_delete_confirm(),
         Some(ui::hittest::HitAction::NudgeListIndex(delta)) => state.move_selection(delta),
+        Some(ui::hittest::HitAction::NudgeCardRow(delta)) => {
+            state.nudge_card_row(delta, ui::triage::CARDS_PER_ROW)
+        }
         Some(ui::hittest::HitAction::StatusBarNoop)
         | Some(ui::hittest::HitAction::OpenKeepListEditor)
         | Some(ui::hittest::HitAction::ScrubListIndex(_))
         | Some(ui::hittest::HitAction::ScrubPathTree(_))
+        | Some(ui::hittest::HitAction::ScrubCardRow(_))
         | None => {}
     }
 }

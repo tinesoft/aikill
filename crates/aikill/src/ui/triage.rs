@@ -34,6 +34,33 @@ use crate::theme::{self, Palette};
 
 const CARD_HEIGHT: u16 = 11;
 const VISIBLE_ROWS: u16 = 2;
+/// Fixed grid width, per `design/README.md`'s `floor((w-2)/4)` column formula — always 4
+/// regardless of terminal width, so the scrollbar's mouse-interaction math (arrow nudge, track
+/// row→card mapping) can share this one constant with [`draw_grid`]'s layout instead of
+/// re-deriving it.
+pub(crate) const CARDS_PER_ROW: usize = 4;
+
+/// A card grid track/thumb hit region: the shared scrollbar geometry — [`super::scroll::ScrollTrack::total`]
+/// counts grid rows, not cards, since the grid windows by row (see [`draw_grid`]) — plus this
+/// frame's row width, so a drag can resolve a row straight to a `card_index` without the event
+/// loop needing to know the grid's column count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CardGridTrack {
+    pub scroll: super::scroll::ScrollTrack,
+    pub row_width: usize,
+}
+
+impl CardGridTrack {
+    /// The grid row `row` — a raw terminal row, already known to fall in or near this track —
+    /// maps to, per [`super::scroll::row_to_index`].
+    pub fn row_for(&self, row: u16) -> usize {
+        super::scroll::row_to_index(
+            self.scroll.row_in_track(row),
+            self.scroll.track.height,
+            self.scroll.total,
+        )
+    }
+}
 
 /// `s`/`S`/`/` are omitted for the same reason [`super::agent_split::key_hints`] omits them: the
 /// detail strip's list is `AppState::targets_for_agent`, which doesn't respond to sort or filter.
@@ -103,18 +130,18 @@ fn draw_grid(
     let cw = ((area.width.saturating_sub(2)) / 4).max(1);
     let total = agents.len();
     let visible_rows = VISIBLE_ROWS as usize;
-    let total_rows = total.div_ceil(4).max(1);
+    let total_rows = total.div_ceil(CARDS_PER_ROW).max(1);
 
-    let sel_row = state.selection.card_index / 4;
+    let sel_row = state.selection.card_index / CARDS_PER_ROW;
     let offset = super::scroll::window_offset(sel_row, total_rows, visible_rows);
 
-    let first_idx = offset * 4;
-    let last_idx = (first_idx + visible_rows * 4).min(total);
+    let first_idx = offset * CARDS_PER_ROW;
+    let last_idx = (first_idx + visible_rows * CARDS_PER_ROW).min(total);
     let now = SystemTime::now();
 
     for (i, &agent) in agents.iter().enumerate().take(last_idx).skip(first_idx) {
-        let col = i % 4;
-        let row = i / 4 - offset;
+        let col = i % CARDS_PER_ROW;
+        let row = i / CARDS_PER_ROW - offset;
         let x = area.x + col as u16 * cw;
         let y = area.y + row as u16 * CARD_HEIGHT;
         if x >= area.x + area.width || y >= area.y + area.height {
@@ -131,6 +158,30 @@ fn draw_grid(
     }
 
     super::scroll::draw_scrollbar(frame, area, offset, total_rows, visible_rows, palette);
+    register_grid_hits(hit, area, total_rows, visible_rows);
+}
+
+/// Registers the card grid scrollbar's arrow/track hit regions, matching the glyphs
+/// [`super::scroll::draw_scrollbar`] draws over the same `area` — a no-op via
+/// [`super::scroll::hit_regions`] when the grid fits without scrolling. Not [`super::scroll::register_hits`]:
+/// that wires `list_index`-shaped actions, but this grid's scrollbar windows by row-of-cards
+/// against `card_index` instead (see [`CardGridTrack`]).
+fn register_grid_hits(hit: &mut HitRegistry, area: Rect, total_rows: usize, visible_rows: usize) {
+    let Some((up, down, track)) = super::scroll::hit_regions(area, total_rows, visible_rows) else {
+        return;
+    };
+    hit.register(up, HitAction::NudgeCardRow(-1));
+    hit.register(down, HitAction::NudgeCardRow(1));
+    hit.register(
+        track,
+        HitAction::ScrubCardRow(CardGridTrack {
+            scroll: super::scroll::ScrollTrack {
+                track,
+                total: total_rows,
+            },
+            row_width: CARDS_PER_ROW,
+        }),
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -474,3 +525,32 @@ fn draw_action_hints(
 }
 
 // `visible_row_offset`/`draw_scrollbar` unit tests moved to `super::scroll`, which now owns both.
+
+#[cfg(test)]
+mod tests {
+    use super::CardGridTrack;
+    use ratatui::layout::Rect;
+
+    #[test]
+    fn card_grid_track_row_for_maps_a_track_row_to_a_grid_row() {
+        let track = CardGridTrack {
+            scroll: super::super::scroll::ScrollTrack {
+                track: Rect {
+                    x: 0,
+                    y: 5,
+                    width: 1,
+                    height: 10,
+                },
+                total: 100, // grid rows, not cards
+            },
+            row_width: 4,
+        };
+        assert_eq!(track.row_for(5), 0, "the track's own top row");
+        assert_eq!(track.row_for(14), 99, "the track's own bottom row");
+        assert_eq!(
+            track.row_for(999),
+            99,
+            "below the track clamps to the last row"
+        );
+    }
+}
