@@ -1,36 +1,46 @@
-# aikill
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/images/aikill-tagline-dark.svg">
+  <img alt="aikill — scan, size, triage, and safely delete leftover AI agent state" src="assets/images/aikill-tagline.svg" width="600">
+</picture>
 
 [![CI](https://github.com/tinesoft/aikill/actions/workflows/ci.yml/badge.svg)](https://github.com/tinesoft/aikill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Crates.io](https://img.shields.io/crates/v/aikill.svg)](https://crates.io/crates/aikill)
 
-Scan, size, triage, and safely delete leftover state from AI coding agents (Claude Code, Codex,
-GitHub Copilot, Cursor, Gemini CLI, Aider, Continue, Windsurf, and 12 more) — what
-[`npkill`](https://github.com/voidcosmos/npkill) does for `node_modules`.
+</div>
 
-```
+Scan, size, triage, and safely delete leftover state from AI coding agents (Claude Code, Codex, GitHub Copilot, Cursor, Gemini CLI, Aider, Continue, Windsurf, and 12 more) — what [`npkill`](https://github.com/voidcosmos/npkill) does for `node_modules`.
+
+```sh
 npx aikill
 ```
 
+---
+
+<div align="center">
+
+![aikill demo](assets/images/aikill-demo.gif)
+<br><em>💡Tip: I recommend installing and using [Jetbrains Mono](https://github.com/jetbrains/jetbrainsmono) font for a nice looking terminal as seen above</em>
+
+</div>
+
+---
+
 ## ✨ Features
 
-- 🕵️ **20-agent scanner** — Claude Code, Codex, Copilot, Cursor, Gemini CLI, Aider, Continue,
-  Windsurf, Amp, Cline, Zed, Goose, opencode, Junie, Devin, Factory Droid, RovoDev, Kilo Code,
-  Qwen Code, Trae
-- 📊 **Five views** — Scanner (npkill-style flat list), Agent split, Path tree, Overview
-  (dashboard), Triage (found-only agent cards) — switch with `1`–`5`
-- 🛡️ **Safe/Review/Keep risk model** — each agent's own adapter decides what's regenerable vs.
-  worth a second look vs. live config that's never deleted without `--force`
-- 🧭 **Orphan detection** — flags targets whose owning project no longer exists on disk, where the
-  agent's own state makes that determinable
-- 🗑️ **Trash & restore** — deletions move to `~/.aikill/trash` with a 7-day retention window and
-  `aikill restore`, not straight to permanent deletion
-- 🤖 **Headless CLI** — `--safe`/`--older-than`/`--agent`/`--json` selection and scripting, no TUI
-  required
-- ⚙️ **Config persistence** — `~/.aikill/config.toml` for theme/accent, a keep-list of
-  never-delete path patterns, and extra project scan roots
+- 🕵️ **20-agent scanner** — Claude Code, Codex, Copilot, Cursor, Gemini CLI, Aider, Continue, Windsurf, Amp, Cline, Zed, Goose, opencode, Junie, Devin, Factory Droid, RovoDev, Kilo Code, Qwen Code, Trae
+- 📊 **Five views** — Scanner (npkill-style flat list), Agent split, Path tree, Overview (dashboard), Triage (found-only agent cards) — switch with `1`–`5`
+- 🛡️ **Safe/Review/Keep risk model** — each agent's own adapter decides what's regenerable vs. worth a second look vs. live config that's never deleted without `--force`
+- 🧭 **Orphan detection** — flags targets whose owning project no longer exists on disk, where the agent's own state makes that determinable
+- 🗑️ **Trash & restore** — deletions move to `~/.aikill/trash` with a 7-day retention window and `aikill restore`, not straight to permanent deletion
+- 🤖 **Headless CLI** — `--safe`/`--older-than`/`--agent`/`--json` selection and scripting, no TUI required
+- ⚙️ **Config persistence** — `~/.aikill/config.toml` for theme/accent, a keep-list of never-delete path patterns, and extra project scan roots
 - 🌓 **Dark & light themes**, cycling accent palette, mouse support
 - 🌐 **Cross-platform** — Linux, macOS, and Windows (x86_64 & aarch64)
+
+---
 
 ## 📦 Installation
 
@@ -120,6 +130,8 @@ cargo build --release -p aikill
 
 </details>
 
+---
+
 ## 🚀 Usage
 
 Run with no flags to open the interactive TUI:
@@ -130,9 +142,7 @@ aikill
 
 ### Headless mode
 
-Any of `--safe`/`--older-than`/`--agent`/`--json`/`--force`/`--purge`/`--yes` switches to
-headless, script-friendly mode. Omitting `--yes` prints a dry-run plan and exits `0` without
-deleting anything:
+Any of `--safe`/`--older-than`/`--agent`/`--json`/`--force`/`--purge`/`--yes` switches to headless, script-friendly mode. Omitting `--yes` prints a dry-run plan and exits `0` without deleting anything:
 
 ```
 Usage: aikill [OPTIONS] [COMMAND]
@@ -196,11 +206,28 @@ aikill restore --all --yes         # restore everything
 | `T`                | cycle accent                                                        |
 | `?`                | help · `q` quit · `esc` closes any modal                            |
 
-Mouse: every row, card, agent and stat is clickable. Full behavior and every screen's layout are
-documented in [`design/README.md`](design/README.md), the UX source of truth this app is built
-against; [`CONTEXT.md`](CONTEXT.md) documents the domain model (`Target`, `Risk`, `OrphanStatus`,
-`TrashItem`, …).
+Mouse: every row, card, agent and stat is clickable. Full behavior and every screen's layout are documented in [`design/README.md`](design/README.md), the UX source of truth this app is built against; [`CONTEXT.md`](CONTEXT.md) documents the domain model (`Target`, `Risk`, `OrphanStatus`, `TrashItem`, …).
 
-## License
+---
 
-MIT — see [LICENSE](LICENSE).
+## ⭐️ Star History
+
+<a href="https://www.star-history.com/?repos=tinesoft%2Faikill&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=tinesoft/aikill&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=tinesoft/aikill&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=tinesoft/aikill&type=date&legend=top-left" />
+ </picture>
+</a>
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, git workflow, and commit conventions.
+
+---
+
+## 📄 License
+
+[MIT](LICENSE) © 2026 Tine Kondo
