@@ -3,42 +3,42 @@ source: crates/aikill/src/ui/snapshot_tests.rs
 expression: render(&state)
 ---
   (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                              4/5  Overview   ◖ dark  ◆ indigo  
-┌ Reclaimable ──────────────────────────────────────────────────────┐┌ Biggest wins ───────────────────────────────────────────────┐
-│                                                                   ││                                                             │
-│  marked for deletion                                              ││  1. /home/dev/Library/Application Support/Cursor/Ca… 1.2 GB │
-│                                                                   ││     regenerable Cursor cache                                │
-│  1.2 GB of 2.9 GB found across 7 agents                           ││  2. /home/dev/.claude/projects/-home-dev-code-app… 774.4 MB │
-│                                                                   ││     Claude Code conversation transcripts for this project   │
-│  ██████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  ││  3. /home/dev/Library/Application Support/Cursor/… 288.0 MB │
-│                                                                   ││     Cursor chat/composer history (48213 stored entries)     │
-│  ⌫ 2 paths   · ● 2 safe  ◐ 0 review  ★ 0 protected                ││  4. /home/dev/.copilot/bin                         286.1 MB │
-│                                                                   ││     versioned CLI binary cache                              │
-└───────────────────────────────────────────────────────────────────┘│  5. /home/dev/.codeium/windsurf/ws-browser         282.3 MB │
-┌ By agent ─────────────────────────────────────────────────────────┐│     bundled Chromium browser                                │
-│                                                                   ││  6. /home/dev/.local/share/zed/threads.db           83.9 MB │
-│  cursor  Cursor                         2 paths · 10d idle  1.4 GB││     agent panel threads (no per-thread project column)      │
-│ █████████████████████████████████████████████████████████████████ ││  7. /home/dev/.claude/shell-snapshots               42.9 MB │
-│                                                                   ││     regenerable Claude Code cache/state                     │
-│  claude  Claude Code                  2 paths · 1mo idle  817.3 MB│└─────────────────────────────────────────────────────────────┘
-│ ████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │┌ Staleness ──────────────────────────────────────────────────┐
-│                                                                   ││                                                             │
-│  copilot  GitHub Copilot              1 paths · 2mo idle  286.1 MB││ < 7 days     █████████████████████████████████░░░░░░ 1.0 GB │
-│ █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ││ 7-30 days    ███████████████████████████████████████ 1.2 GB │
-│                                                                   ││ 1-3 months   ██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░ 329.0 MB │
-│  windsurf  Windsurf                   1 paths · 4mo idle  282.3 MB││ 3-12 months  ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 282.3 MB │
-│ ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ││ over a year  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 3.8 MB │
-│                                                                   ││                                                             │
-│  zed  Zed                              1 paths · 15d idle  83.9 MB││                                                             │
-│ ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ││                                                             │
-│                                                                   ││                                                             │
-│  gemini  Gemini CLI                    1 paths · 1.1y idle  3.8 MB││                                                             │
-│ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ││                                                             │
-│                                                                   ││                                                             │
-│  aider  Aider                          1 paths · 7d idle  605.5 KB││                                                             │
-│ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ││                                                             │
-│                                                                   ││                                                             │
-│                                                                   ││ [enter] mark everything older than 3 months                 │
-└───────────────────────────────────────────────────────────────────┘└─────────────────────────────────────────────────────────────┘
+                                                                                                                                    
+ ┌ Reclaimable ─────────────────────────────────────────────────────┐ ┌ Biggest wins ─────────────────────────────────────────────┐ 
+ │                                                                  │ │                                                           │ 
+ │  marked for deletion                                             │ │  1. /home/dev/Library/Application Support/Cursor/… 1.2 GB │ 
+ │                                                                  │ │     regenerable Cursor cache                              │ 
+ │  1.2 GB of 2.9 GB found across 7 agents                          │ │  2. /home/dev/.claude/projects/-home-dev-code-a… 774.4 MB │ 
+ │                                                                  │ │     Claude Code conversation transcripts for this project │ 
+ │  ██████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  │ │  3. /home/dev/Library/Application Support/Curso… 288.0 MB │ 
+ │                                                                  │ │     Cursor chat/composer history (48213 stored entries)   │ 
+ │  ⌫ 2 paths   · ● 2 safe  ◐ 0 review  ★ 0 protected               │ │  4. /home/dev/.copilot/bin                       286.1 MB │ 
+ │                                                                  │ │     versioned CLI binary cache                            │ 
+ └──────────────────────────────────────────────────────────────────┘ │  5. /home/dev/.codeium/windsurf/ws-browser       282.3 MB │ 
+ ┌ By agent ────────────────────────────────────────────────────────┐ │     bundled Chromium browser                              │ 
+ │                                                                  │ │  6. /home/dev/.local/share/zed/threads.db         83.9 MB │ 
+ │  cursor  Cursor                        2 paths · 10d idle  1.4 GB│ │     agent panel threads (no per-thread project column)    │ 
+ │ ████████████████████████████████████████████████████████████████ │ │  7. /home/dev/.claude/shell-snapshots             42.9 MB │ 
+ │                                                                  │ │     regenerable Claude Code cache/state                   │ 
+ │  claude  Claude Code                 2 paths · 1mo idle  817.3 MB│ └───────────────────────────────────────────────────────────┘ 
+ │ ████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ ┌ Staleness ────────────────────────────────────────────────┐ 
+ │                                                                  │ │                                                           │ 
+ │  copilot  GitHub Copilot             1 paths · 2mo idle  286.1 MB│ │ < 7 days     ███████████████████████████████░░░░░░ 1.0 GB │ 
+ │ ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ 7-30 days    █████████████████████████████████████ 1.2 GB │ 
+ │                                                                  │ │ 1-3 months   █████████░░░░░░░░░░░░░░░░░░░░░░░░░░ 329.0 MB │ 
+ │  windsurf  Windsurf                  1 paths · 4mo idle  282.3 MB│ │ 3-12 months  ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░ 282.3 MB │ 
+ │ ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ over a year  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 3.8 MB │ 
+ │                                                                  │ │                                                           │ 
+ │  zed  Zed                             1 paths · 15d idle  83.9 MB│ │                                                           │ 
+ │ ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │                                                           │ 
+ │                                                                  │ │                                                           │ 
+ │  gemini  Gemini CLI                   1 paths · 1.1y idle  3.8 MB│ │                                                           │ 
+ │ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │                                                           │ 
+ │                                                                  │ │                                                           │ 
+ │  aider  Aider                         1 paths · 7d idle  605.5 KB│ │                                                           │ 
+ │ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │                                                           │ 
+ │                                                                  │ │ [enter] mark everything older than 3 months               │ 
+ └──────────────────────────────────────────────────────────────────┘ └───────────────────────────────────────────────────────────┘ 
  1-5 layout  ·  r rescan  ·  t theme  ·  T accent  ·  ? help  ·  q quit                                                             
                                                                                                                                     
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

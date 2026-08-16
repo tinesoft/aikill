@@ -380,14 +380,16 @@ fn draw_lower_band(frame: &mut Frame, area: Rect, state: &AppState, palette: &Pa
         Direction::Horizontal,
         [
             Constraint::Ratio(1, 3),
+            Constraint::Length(1),
             Constraint::Ratio(1, 3),
+            Constraint::Length(1),
             Constraint::Ratio(1, 3),
         ],
     )
     .split(area);
     draw_by_kind(frame, cols[0], state, palette);
-    draw_scan_scope(frame, cols[1], state, palette);
-    draw_headless_hint(frame, cols[2], palette);
+    draw_scan_scope(frame, cols[2], state, palette);
+    draw_headless_hint(frame, cols[4], palette);
 }
 
 const KINDS: [Kind; 5] = [

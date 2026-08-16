@@ -54,7 +54,11 @@ pub fn draw(
 ) {
     let cols = Layout::new(
         Direction::Horizontal,
-        [Constraint::Percentage(52), Constraint::Min(0)],
+        [
+            Constraint::Percentage(52),
+            Constraint::Length(1),
+            Constraint::Min(0),
+        ],
     )
     .split(area);
 
@@ -72,7 +76,7 @@ pub fn draw(
         Direction::Vertical,
         [Constraint::Length(17), Constraint::Min(0)],
     )
-    .split(cols[1]);
+    .split(cols[2]);
     draw_biggest_wins(frame, right[0], state, palette);
     if right.len() > 1 && right[1].height > 0 {
         draw_staleness(frame, right[1], state, palette);

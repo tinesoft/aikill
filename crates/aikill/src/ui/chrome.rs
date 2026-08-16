@@ -7,7 +7,7 @@
 //! offsets — the design doc is explicit that exact *cell* geometry matters, not the mock's fixed
 //! grid's literal coordinates.
 
-use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Direction, Layout, Margin, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph};
@@ -29,6 +29,7 @@ pub fn split(area: Rect) -> Regions {
         Direction::Vertical,
         [
             Constraint::Length(1),
+            Constraint::Length(1),
             Constraint::Min(3),
             Constraint::Length(1),
             Constraint::Length(1),
@@ -36,11 +37,18 @@ pub fn split(area: Rect) -> Regions {
         ],
     )
     .split(area);
+    // design/README.md's Chrome section specs the body as `x=1, y=2, w=130, h=34` against the
+    // mock's 132-col frame — a 1-row gap below the header and a 1-col margin each side, not the
+    // full-bleed rect a plain `Layout` split would hand back.
+    let body = rows[2].inner(Margin {
+        horizontal: 1,
+        vertical: 0,
+    });
     Regions {
         header: rows[0],
-        body: rows[1],
-        key_hints: rows[2],
-        status: rows[4],
+        body,
+        key_hints: rows[3],
+        status: rows[5],
     }
 }
 

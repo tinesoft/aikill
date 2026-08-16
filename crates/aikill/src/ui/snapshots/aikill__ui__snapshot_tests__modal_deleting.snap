@@ -3,42 +3,42 @@ source: crates/aikill/src/ui/snapshot_tests.rs
 expression: render(&state)
 ---
   (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                               1/5  Scanner   ◖ dark  ◆ indigo  
-┌ Targets · sorted by size ↓ ──────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│     agent           path                                             kind       last use   size ↓   share of reclaimable         │
-│                                                                                                                                  │
-│ ▌ [✓]  cursor       …pplication Support/Cursor/CachedExtensionVSIXs  ◰ cache    10d       1.2 GB    ████████████████████████     │
-│   [ ]  claude       …ude/projects/-home-dev-code-app/sessions.jsonl  ≣ sessions 2d       774.4 MB   ████████████████░░░░░░░░     │
-│   [ ]  cursor       … Support/Cursor/User/globalStorage/state.vscdb  ≣ sessions 5d       288.0 MB   ██████░░░░░░░░░░░░░░░░░░     │
-│   [ ]  copilot      /home/dev/.copilot/bin                           ◰ cache    2mo      286.1 MB   ██████░░░░░░░░░░░░░░░░░░     │
-│   [ ]  windsurf     /home/dev/.codeium/windsurf/ws-browser           ◰ cache    4mo      282.3 MB   ██████░░░░░░░░░░░░░░░░░░     │
-│   [ ]  zed          /home/dev/.local/share/zed/threads.db            ≣ sessions 15d      83.9 MB    ██░░░░░░░░░░░░░░░░░░░░░░     │
-│   [✓]  claude       /home┌ Deleting ──────────────────────────────────────────────────────────────────┐░░░░░░░░░░░░░░░░░░░░░     │
-│   [ ]  gemini       /home│                                                                            │░░░░░░░░░░░░░░░░░░░░░     │
-│   [ ]  aider        /home│ $ aikill --yes --trash                                                     │░░░░░░░░░░░░░░░░░░░░░     │
-│──────────────────────────│ moved shell-snapshots to trash                                             │──────────────────────────│
-│▍ /home/dev/Library/Applic│ moved ws-browser to trash                                                  │rsor ca   ● safe to delete│
-│                          │                                                                            │                          │
-└──────────────────────────│ ✓ freed 325.2 MB · 0 errors   [esc] close                                  │──────────────────────────┘
-┌ By kind ─────────────────│                                                                            │dless ────────────────────┐
-│                          │                                                                            │                          │
-│≣ sessions     ██████░░░░ │                                                                            │--yes                     │
-│◰ cache        ██████████ │                                                                            │::Safe target to trash    │
-│⌇ logs         ░░░░░░░░░░ │                                                                            │-than 90d --json          │
-│⚙ config       ░░░░░░░░░░ │                                                                            │JSON, filtered by age     │
-│▤ rules        ░░░░░░░░░░ │                                                                            │                          │
-│                          │                                                                            │                          │
-│                          │                                                                            │                          │
-│                          │                                                                            │                          │
-│                          │                                                                            │                          │
-│                          │                                                                            │                          │
-│                          └────────────────────────────────────────────────────────────────────────────┘                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
-│                                          ││                                          ││                                          │
-└──────────────────────────────────────────┘└──────────────────────────────────────────┘└──────────────────────────────────────────┘
+                                                                                                                                    
+ ┌ Targets · sorted by size ↓ ────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ │     agent           path                                             kind       last use   size ↓   share of reclaimable       │ 
+ │                                                                                                                                │ 
+ │ ▌ [✓]  cursor       …pplication Support/Cursor/CachedExtensionVSIXs  ◰ cache    10d       1.2 GB    ████████████████████████   │ 
+ │   [ ]  claude       …ude/projects/-home-dev-code-app/sessions.jsonl  ≣ sessions 2d       774.4 MB   ████████████████░░░░░░░░   │ 
+ │   [ ]  cursor       … Support/Cursor/User/globalStorage/state.vscdb  ≣ sessions 5d       288.0 MB   ██████░░░░░░░░░░░░░░░░░░   │ 
+ │   [ ]  copilot      /home/dev/.copilot/bin                           ◰ cache    2mo      286.1 MB   ██████░░░░░░░░░░░░░░░░░░   │ 
+ │   [ ]  windsurf     /home/dev/.codeium/windsurf/ws-browser           ◰ cache    4mo      282.3 MB   ██████░░░░░░░░░░░░░░░░░░   │ 
+ │   [ ]  zed          /hom┌ Deleting ──────────────────────────────────────────────────────────────────┐░░░░░░░░░░░░░░░░░░░░░░   │ 
+ │   [✓]  claude       /hom│                                                                            │░░░░░░░░░░░░░░░░░░░░░░   │ 
+ │   [ ]  gemini       /hom│ $ aikill --yes --trash                                                     │░░░░░░░░░░░░░░░░░░░░░░   │ 
+ │   [ ]  aider        /hom│ moved shell-snapshots to trash                                             │░░░░░░░░░░░░░░░░░░░░░░   │ 
+ │─────────────────────────│ moved ws-browser to trash                                                  │─────────────────────────│ 
+ │▍ /home/dev/Library/Appli│                                                                            │ursor    ● safe to delete│ 
+ │                         │ ✓ freed 325.2 MB · 0 errors   [esc] close                                  │                         │ 
+ └─────────────────────────│                                                                            │─────────────────────────┘ 
+ ┌ By kind ────────────────│                                                                            │dless ───────────────────┐ 
+ │                         │                                                                            │                         │ 
+ │≣ sessions     ██████░░░░│                                                                            │--yes                    │ 
+ │◰ cache        ██████████│                                                                            │::Safe target to trash   │ 
+ │⌇ logs         ░░░░░░░░░░│                                                                            │-than 90d --json         │ 
+ │⚙ config       ░░░░░░░░░░│                                                                            │JSON, filtered by age    │ 
+ │▤ rules        ░░░░░░░░░░│                                                                            │                         │ 
+ │                         │                                                                            │                         │ 
+ │                         │                                                                            │                         │ 
+ │                         │                                                                            │                         │ 
+ │                         │                                                                            │                         │ 
+ │                         └────────────────────────────────────────────────────────────────────────────┘                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ │                                         │ │                                        │ │                                         │ 
+ └─────────────────────────────────────────┘ └────────────────────────────────────────┘ └─────────────────────────────────────────┘ 
  1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  s sort size ↓  ·  S flip dir  ·  / filter  ·  r resca
                                                                                                                                     
  ◎ 9 targets   ✓ 2 marked   ⌫ 1.2 GB reclaimable   ⌂ 2.9 GB total██████████░░░░░░░░░░░░░ 42% marked   trash: /home/dev/.aikill/trash

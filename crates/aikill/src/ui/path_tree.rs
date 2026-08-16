@@ -219,7 +219,11 @@ pub fn draw(
 ) {
     let cols = Layout::new(
         Direction::Horizontal,
-        [Constraint::Percentage(62), Constraint::Percentage(38)],
+        [
+            Constraint::Percentage(62),
+            Constraint::Length(1),
+            Constraint::Percentage(38),
+        ],
     )
     .split(area);
 
@@ -229,7 +233,7 @@ pub fn draw(
         Direction::Vertical,
         [Constraint::Length(14), Constraint::Min(0)],
     )
-    .split(cols[1]);
+    .split(cols[2]);
     draw_bulk_actions(frame, right_rows[0], state, palette, hit);
     draw_protected(frame, right_rows[1], state, palette, hit);
 }
