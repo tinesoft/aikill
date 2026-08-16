@@ -593,22 +593,27 @@ approach (verify via real pty runs instead, matching ticket 38's precedent).
   last item this map's Notes and Destination called for. Nothing committed — left for the user to
   review.
 
+- [aikill's own docs](issues/45-aikill-docs.md) — root `README.md` rewritten (badges, real feature
+  list, spectatui-matching install methods, real flag surface transcribed from `main.rs`, key
+  bindings from `design/README.md`), replacing its stale scaffolding-era stub; new `CONTRIBUTING.md`
+  mirroring [spectatui](https://github.com/tinesoft/spectatui)'s (devcontainer setup, develop-based
+  git flow, commit conventions, build/test/lint, release process) with aikill's npm-publish addition
+  flagged as a template delta. This was the map's last piece of fog — nothing remains unspecified.
+
 ## Not yet specified
 
-Every piece of architecture, screen, mechanic, and now testing strategy this map's Notes and
-Destination called out has been decided and built. What remains genuinely unspecified:
-
-- **aikill's own docs** (README, CONTRIBUTING, install instructions) — low priority, mirrors
-  spectatui's docs once the tool is real.
+Every piece of architecture, screen, mechanic, testing strategy, and now docs this map's Notes and
+Destination called out has been decided and built. Nothing remains unspecified.
 
 Separately, not fog but worth noting: [CI/release pipeline
 build-out](issues/27-ci-release-pipeline.md) and [Provision npm publishing
 access](issues/28-provision-npm-token.md) built and provisioned a real release pipeline, but no
-ticket has verified an actual CI run, MSI compile, or npm publish end to end (no Windows+WiX, no
-live trigger — all local dry-runs so far); and every ticket since [Wire all 20 scanner adapters
-into the CLI scan](issues/33-wire-all-adapters-into-cli.md) has left its work uncommitted "for the
-user to review," so a large working tree exists outside git history. Neither is an open decision —
-both are pending user action, not something a wayfinder ticket resolves.
+ticket has verified an actual CI run, MSI compile, or npm publish end to end — no Windows+WiX, no
+live trigger, and no push to the `tinesoft/aikill` remote has happened yet (no tags, no Actions
+runs). This is not an open decision — it's pending user action (pushing, triggering workflows),
+not something a wayfinder ticket resolves. (The earlier note about a large uncommitted working
+tree is now stale: every ticket's work since [Wire all 20 scanner adapters into the CLI
+scan](issues/33-wire-all-adapters-into-cli.md) has since been committed — `git status` is clean.)
 
 ## Out of scope
 
