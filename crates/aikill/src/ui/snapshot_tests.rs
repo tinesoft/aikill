@@ -11,9 +11,9 @@
 //! × 40 rows".
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use aikill_core::{AgentId, Risk};
+use aikill_core::{AgentId, Kind, OrphanStatus, Risk, Target};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
@@ -24,6 +24,41 @@ use crate::theme::Palette;
 
 const WIDTH: u16 = 132;
 const HEIGHT: u16 = 40;
+
+/// A short terminal (20 rows, well under `design/README.md`'s 40-row reference) paired with
+/// `overflow_targets` forces every list-backed block past its visible height, so these tests
+/// exercise the scrolled path the 132x40 `state_with_marks` fixture above never reaches.
+const OVERFLOW_HEIGHT: u16 = 20;
+
+/// More targets than any block fits at [`OVERFLOW_HEIGHT`], so Scanner's Targets block and Path
+/// tree's Filesystem block both scroll.
+fn overflow_targets() -> Vec<Target> {
+    (0..60)
+        .map(|i| {
+            Target::new(
+                AgentId::Claude,
+                PathBuf::from(format!("/home/dev/.claude/target-{i:02}")),
+                Kind::Cache,
+                1_000 * (i as u64 + 1),
+                1,
+                SystemTime::now() - Duration::from_secs(86_400),
+                Risk::Safe,
+                OrphanStatus::NotApplicable,
+                "scratch",
+            )
+        })
+        .collect()
+}
+
+fn render_at(state: &AppState, height: u16) -> String {
+    let palette = Palette::new(state.config.ui.theme, state.config.ui.accent);
+    let mut hit = super::hittest::HitRegistry::default();
+    let mut terminal = Terminal::new(TestBackend::new(WIDTH, height)).unwrap();
+    terminal
+        .draw(|frame| super::draw(frame, state, &palette, true, &mut hit))
+        .unwrap();
+    buffer_to_text(terminal.backend().buffer())
+}
 
 fn render(state: &AppState) -> String {
     let palette = Palette::new(state.config.ui.theme, state.config.ui.accent);
@@ -93,6 +128,28 @@ fn path_tree_populated() {
     let mut state = state_with_marks();
     state.view = View::PathTree;
     insta::assert_snapshot!(render(&state));
+}
+
+/// Regression coverage for the Targets block previously always rendering from row 0 and silently
+/// truncating anything past its height, with no scrollbar and no way to tell the list had
+/// overflowed — the selection could scroll off-screen with zero visual feedback.
+#[test]
+fn scanner_overflow_shows_scrollbar() {
+    let mut state = populated_state(&fixture_home());
+    state.targets = overflow_targets();
+    state.view = View::Scanner;
+    state.selection.list_index = 45;
+    insta::assert_snapshot!(render_at(&state, OVERFLOW_HEIGHT));
+}
+
+/// Same regression as `scanner_overflow_shows_scrollbar`, for the Filesystem block.
+#[test]
+fn path_tree_overflow_shows_scrollbar() {
+    let mut state = populated_state(&fixture_home());
+    state.targets = overflow_targets();
+    state.view = View::PathTree;
+    state.selection.list_index = 45;
+    insta::assert_snapshot!(render_at(&state, OVERFLOW_HEIGHT));
 }
 
 #[test]

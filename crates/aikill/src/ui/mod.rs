@@ -13,6 +13,7 @@ pub mod modals;
 pub mod overview;
 pub mod path_tree;
 pub mod scanner;
+pub mod scroll;
 #[cfg(test)]
 mod snapshot_tests;
 pub mod splash;

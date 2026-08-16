@@ -1,0 +1,25 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+assertion_line: 152
+expression: "render_at(&state, OVERFLOW_HEIGHT)"
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                             3/5  Path tree   ◖ dark  ◆ indigo  
+                                                                                                                                    
+ ┌ Filesystem · /home/dev (1 roots, 60 targets) ────────────────────────────────┐ ┌ Bulk actions ─────────────────────────────────┐ 
+ │                                                                              │ │                                               │ 
+ │   ├─ [ ] ◰ target-03                                            1d  3.9 KB ●▲│ │[A] mark everything tagged ● safe              │ 
+ │   ├─ [ ] ◰ target-04                                            1d  4.9 KB ●││ │  60 paths · 1.7 MB                            │ 
+ │   ├─ [ ] ◰ target-05                                            1d  5.9 KB ●││ │[C] mark caches & indexes only                 │ 
+ │   ├─ [ ] ◰ target-06                                            1d  6.8 KB ●││ │  60 paths · 1.7 MB                            │ 
+ │   ├─ [ ] ◰ target-07                                            1d  7.8 KB ●││ │[S] mark session transcripts                   │ 
+ │   ├─ [ ] ◰ target-08                                            1d  8.8 KB ●││ │  0 paths · 0 B                                │ 
+ │   ├─ [ ] ◰ target-09                                            1d  9.8 KB ●││ │[O] mark orphans (repo gone)                   │ 
+ │   ├─ [ ] ◰ target-10                                           1d  10.7 KB ●││ │  0 paths · 0 B                                │ 
+ │   ├─ [ ] ◰ target-11                                           1d  11.7 KB ●││ │[N] clear all marks                            │ 
+ │   ├─ [ ] ◰ target-12                                           1d  12.7 KB ●││ │                                               │ 
+ │   ├─ [ ] ◰ target-13                                           1d  13.7 KB ●││ │                                               │ 
+ │   ├─ [ ] ◰ target-14                                           1d  14.6 KB ●▼│ └───────────────────────────────────────────────┘ 
+ └──────────────────────────────────────────────────────────────────────────────┘ ┌ Protected ────────────────────────────────────┐ 
+ 1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  / filter  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
+ ◎ 60 targets   ✓ 0 marked   ⌫ 0 B reclaimable   ⌂ 1.7 MB total f░░░░░░░░░░░░░░░░░░░░░░░ 0% marked    trash: /home/dev/.aikill/trash

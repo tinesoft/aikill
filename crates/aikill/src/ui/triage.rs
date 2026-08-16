@@ -8,14 +8,15 @@
 //! so it can reuse that ticket's agent-selection rendering conventions.
 //!
 //! `AppState` gained no new field for the >2-row scroll case: the visible row window is derived
-//! from `card_index` at render time (`offset = selected_row.saturating_sub(visible_rows - 1)`,
-//! clamped to `max_scroll`) — the exact same "pin the selection to the window's trailing edge
-//! once scrolled" shape [`agent_split::draw_sidebar`]'s own scroll offset already established,
-//! just at row granularity instead of per-agent. This differs from `Aikill.dc.html`'s `cardScroll`,
-//! which is stateful and path-dependent (minimal-movement scrolling that remembers where the
-//! window was) — the derived version can't replicate that hysteresis, but it satisfies the same
-//! invariant (the selected card is always inside the visible window) without a new `AppState`
-//! field, consistent with ticket 41's precedent.
+//! from `card_index` at render time via [`super::scroll::window_offset`] — the same offset-pinning
+//! formula and ▲/track/▼ glyph now shared with Scanner's Targets block and Path tree's Filesystem
+//! block, at row granularity instead of per-agent (originally this module's own local
+//! `visible_row_offset`/`draw_scrollbar`, extracted to `super::scroll` once a third view needed
+//! the identical shape). This differs from `Aikill.dc.html`'s `cardScroll`, which is stateful and
+//! path-dependent (minimal-movement scrolling that remembers where the window was) — the derived
+//! version can't replicate that hysteresis, but it satisfies the same invariant (the selected card
+//! is always inside the visible window) without a new `AppState` field, consistent with ticket
+//! 41's precedent.
 
 use std::time::SystemTime;
 
@@ -86,23 +87,6 @@ pub fn draw(
     }
 }
 
-/// The visible-row window's top offset for a given selected card, derived (not stored) — see this
-/// module's doc comment for why, and [`super::agent_split::draw_sidebar`] for the identical
-/// formula shape at per-agent (not per-row) granularity: pin the selected row to the window's
-/// trailing edge once it scrolls past the last visible row, otherwise leave the window at the top.
-/// Extracted to a pure function so the >2-row scroll math is unit-testable without a live
-/// `>8-agent` fixture (this ticket's own text flags a real one may not exist on the dev machine
-/// verifying it) or a `TestBackend` snapshot (out of scope per this ticket, deferred to the map's
-/// "Testing strategy" fog).
-fn visible_row_offset(card_index: usize, total_rows: usize, visible_rows: usize) -> usize {
-    if total_rows <= visible_rows {
-        return 0;
-    }
-    let max_scroll = total_rows - visible_rows;
-    let sel_row = card_index / 4;
-    sel_row.saturating_sub(visible_rows - 1).min(max_scroll)
-}
-
 fn draw_grid(
     frame: &mut Frame,
     area: Rect,
@@ -120,9 +104,9 @@ fn draw_grid(
     let total = agents.len();
     let visible_rows = VISIBLE_ROWS as usize;
     let total_rows = total.div_ceil(4).max(1);
-    let max_scroll = total_rows.saturating_sub(visible_rows);
 
-    let offset = visible_row_offset(state.selection.card_index, total_rows, visible_rows);
+    let sel_row = state.selection.card_index / 4;
+    let offset = super::scroll::window_offset(sel_row, total_rows, visible_rows);
 
     let first_idx = offset * 4;
     let last_idx = (first_idx + visible_rows * 4).min(total);
@@ -146,17 +130,7 @@ fn draw_grid(
         hit.register(card_area, HitAction::SelectCardIndex(i));
     }
 
-    if total_rows > visible_rows {
-        draw_scrollbar(
-            frame,
-            area,
-            offset,
-            max_scroll,
-            total_rows,
-            visible_rows,
-            palette,
-        );
-    }
+    super::scroll::draw_scrollbar(frame, area, offset, total_rows, visible_rows, palette);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -294,79 +268,6 @@ fn draw_card(
         ("nothing marked".to_string(), Style::new().fg(palette.faint))
     };
     line(frame, 7, Span::styled(marked_text, marked_style).into());
-}
-
-fn draw_scrollbar(
-    frame: &mut Frame,
-    area: Rect,
-    offset: usize,
-    max_scroll: usize,
-    total_rows: usize,
-    visible_rows: usize,
-    palette: &Palette,
-) {
-    if area.width == 0 || area.height < 3 {
-        return;
-    }
-    let x = area.x + area.width - 1;
-    let track_h = area.height.saturating_sub(2);
-    let up_color = if offset > 0 {
-        palette.accent
-    } else {
-        palette.border
-    };
-    frame.render_widget(
-        Paragraph::new(Span::styled("▲", Style::new().fg(up_color))),
-        Rect {
-            x,
-            y: area.y,
-            width: 1,
-            height: 1,
-        },
-    );
-    let down_color = if offset < max_scroll {
-        palette.accent
-    } else {
-        palette.border
-    };
-    frame.render_widget(
-        Paragraph::new(Span::styled("▼", Style::new().fg(down_color))),
-        Rect {
-            x,
-            y: area.y + 1 + track_h,
-            width: 1,
-            height: 1,
-        },
-    );
-
-    let thumb_h = ((track_h as f64 * visible_rows as f64 / total_rows as f64).round() as u16)
-        .max(1)
-        .min(track_h);
-    let thumb_y_offset = if max_scroll > 0 {
-        (((track_h.saturating_sub(thumb_h)) as f64) * (offset as f64 / max_scroll as f64)).round()
-            as u16
-    } else {
-        0
-    };
-    let thumb_start = area.y + 1 + thumb_y_offset;
-    for row in 0..track_h {
-        let y = area.y + 1 + row;
-        let in_thumb = y >= thumb_start && y < thumb_start + thumb_h;
-        let color = if in_thumb {
-            palette.accent
-        } else {
-            palette.border
-        };
-        frame.render_widget(
-            Paragraph::new(Span::styled("│", Style::new().fg(color))),
-            Rect {
-                x,
-                y,
-                width: 1,
-                height: 1,
-            },
-        );
-    }
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -572,35 +473,4 @@ fn draw_action_hints(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::visible_row_offset;
-
-    #[test]
-    fn offset_stays_zero_when_everything_fits() {
-        // 6 agents (this dev machine's real count per ticket 39) = 2 rows, no overflow.
-        assert_eq!(visible_row_offset(0, 2, 2), 0);
-        assert_eq!(visible_row_offset(5, 2, 2), 0);
-    }
-
-    #[test]
-    fn offset_stays_zero_while_selection_is_within_the_first_window() {
-        // 20 agents = 5 rows; selecting anything in rows 0-1 needs no scroll.
-        assert_eq!(visible_row_offset(0, 5, 2), 0);
-        assert_eq!(visible_row_offset(7, 5, 2), 0); // row 1 (index 7 / 4 = 1)
-    }
-
-    #[test]
-    fn offset_pins_selection_to_the_windows_trailing_edge() {
-        // 20 agents = 5 rows (0..=4), visible_rows=2, max_scroll=3.
-        assert_eq!(visible_row_offset(8, 5, 2), 1); // row 2 -> offset 1 (shows rows 1-2)
-        assert_eq!(visible_row_offset(12, 5, 2), 2); // row 3 -> offset 2 (shows rows 2-3)
-        assert_eq!(visible_row_offset(16, 5, 2), 3); // row 4 (last) -> offset clamped to max_scroll
-    }
-
-    #[test]
-    fn offset_never_exceeds_max_scroll() {
-        // Even a card_index past the real range can't push the window past the last row.
-        assert_eq!(visible_row_offset(999, 5, 2), 3);
-    }
-}
+// `visible_row_offset`/`draw_scrollbar` unit tests moved to `super::scroll`, which now owns both.

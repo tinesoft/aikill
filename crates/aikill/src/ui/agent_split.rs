@@ -131,7 +131,9 @@ fn draw_sidebar(
     // design doc's "navigation is bounded to the same visible set" without that: every agent
     // stays reachable, and the invariant (selection ⊆ visible) still holds by construction. A
     // deliberate divergence from the mock's literal behavior, flagged here rather than silently
-    // taken.
+    // taken. Offset math is `super::scroll::window_offset` (same pin-to-trailing-edge shape
+    // Triage/Scanner/Path tree use), just at per-agent granularity; the "+N more" hint below
+    // takes the place of those views' scrollbar glyph, reserving its own row instead of a column.
     let total = summaries.len();
     let full_capacity = (inner.height / 2) as usize;
     let scrolls = total > full_capacity;
@@ -141,12 +143,7 @@ fn draw_sidebar(
         full_capacity
     };
     let sel = state.selection.agent_index.min(total.saturating_sub(1));
-    let offset = if scrolls {
-        let raw = sel.saturating_sub(capacity.saturating_sub(1));
-        raw.min(total.saturating_sub(capacity))
-    } else {
-        0
-    };
+    let offset = super::scroll::window_offset(sel, total, capacity);
 
     for (i, (agent, count, size)) in summaries.iter().enumerate().skip(offset).take(capacity) {
         let y = inner.y + ((i - offset) as u16) * 2;

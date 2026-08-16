@@ -1,0 +1,25 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+assertion_line: 142
+expression: "render_at(&state, OVERFLOW_HEIGHT)"
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                               1/5  Scanner   ◖ dark  ◆ indigo  
+                                                                                                                                    
+ ┌ Targets · sorted by size ↓ ────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ │     agent           path                                             kind       last use   size ↓   share of reclaimable       │ 
+ │                                                                                                                                │ 
+ │   [ ]  claude       /home/dev/.claude/target-21                      ◰ cache    1d       21.5 KB    █████████░░░░░░░░░░░░░░░  ▲│ 
+ │   [ ]  claude       /home/dev/.claude/target-20                      ◰ cache    1d       20.5 KB    ████████░░░░░░░░░░░░░░░░  ││ 
+ │   [ ]  claude       /home/dev/.claude/target-19                      ◰ cache    1d       19.5 KB    ████████░░░░░░░░░░░░░░░░  ││ 
+ │   [ ]  claude       /home/dev/.claude/target-18                      ◰ cache    1d       18.6 KB    ████████░░░░░░░░░░░░░░░░  ││ 
+ │   [ ]  claude       /home/dev/.claude/target-17                      ◰ cache    1d       17.6 KB    ███████░░░░░░░░░░░░░░░░░  ││ 
+ │   [ ]  claude       /home/dev/.claude/target-16                      ◰ cache    1d       16.6 KB    ███████░░░░░░░░░░░░░░░░░  ││ 
+ │   [ ]  claude       /home/dev/.claude/target-15                      ◰ cache    1d       15.6 KB    ██████░░░░░░░░░░░░░░░░░░  ││ 
+ │ ▌ [ ]  claude       /home/dev/.claude/target-14                      ◰ cache    1d       14.6 KB    ██████░░░░░░░░░░░░░░░░░░  ▼│ 
+ │────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 
+ │▍ /home/dev/.claude/target-14   1 files · 14.6 KB · scratch                                                     ● safe to delete│ 
+ │                                                                                                                                │ 
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ 1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  s sort size ↓  ·  S flip dir  ·  / filter  ·  r resca
+                                                                                                                                    
+ ◎ 60 targets   ✓ 0 marked   ⌫ 0 B reclaimable   ⌂ 1.7 MB total f░░░░░░░░░░░░░░░░░░░░░░░ 0% marked    trash: /home/dev/.aikill/trash

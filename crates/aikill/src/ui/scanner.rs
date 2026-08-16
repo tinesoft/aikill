@@ -223,13 +223,24 @@ fn draw_rows(
         .max()
         .unwrap_or(1)
         .max(1);
-    let count = (area.height as usize).min(visible.len());
 
-    for (i, target) in visible.iter().take(count).enumerate() {
+    let total = visible.len();
+    let capacity = area.height as usize;
+    let offset = super::scroll::window_offset(state.selection.list_index, total, capacity);
+    let scrolls = total > capacity;
+    let row_width = if scrolls {
+        area.width.saturating_sub(1)
+    } else {
+        area.width
+    };
+    let count = capacity.min(total.saturating_sub(offset));
+
+    for (row_i, target) in visible.iter().skip(offset).take(count).enumerate() {
+        let i = offset + row_i;
         let row_area = Rect {
             x: area.x,
-            y: area.y + i as u16,
-            width: area.width,
+            y: area.y + row_i as u16,
+            width: row_width,
             height: 1,
         };
         let selected = i == state.selection.list_index;
@@ -314,6 +325,10 @@ fn draw_rows(
             row_area,
         );
         hit.register(row_area, HitAction::SelectListIndex(i));
+    }
+
+    if scrolls {
+        super::scroll::draw_scrollbar(frame, area, offset, total, capacity, palette);
     }
 }
 

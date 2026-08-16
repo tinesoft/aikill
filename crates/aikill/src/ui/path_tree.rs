@@ -275,12 +275,25 @@ fn draw_filesystem_block(
         ..inner
     };
 
-    let count = (inner.height as usize).min(rows.len());
-    for (i, (depth, row)) in rows.iter().take(count).enumerate() {
+    let total = rows.len();
+    let capacity = inner.height as usize;
+    let selected_pos = rows
+        .iter()
+        .position(|(_, row)| matches!(row, Row::Leaf { index, .. } if *index == state.selection.list_index))
+        .unwrap_or(0);
+    let offset = super::scroll::window_offset(selected_pos, total, capacity);
+    let scrolls = total > capacity;
+    let row_width = if scrolls {
+        inner.width.saturating_sub(1)
+    } else {
+        inner.width
+    };
+    let count = capacity.min(total.saturating_sub(offset));
+    for (row_i, (depth, row)) in rows.iter().skip(offset).take(count).enumerate() {
         let row_area = Rect {
             x: inner.x,
-            y: inner.y + i as u16,
-            width: inner.width,
+            y: inner.y + row_i as u16,
+            width: row_width,
             height: 1,
         };
         let indent = depth * 3;
@@ -303,7 +316,7 @@ fn draw_filesystem_block(
                     );
                 }
                 let size_text = crate::format_bytes(*size);
-                let target_col = (inner.width as usize).saturating_sub(size_text.chars().count());
+                let target_col = (row_width as usize).saturating_sub(size_text.chars().count());
                 builder.pad_to(target_col);
                 builder.push(size_text, Style::new().fg(palette.dim));
                 frame.render_widget(Paragraph::new(builder.line()), row_area);
@@ -335,7 +348,7 @@ fn draw_filesystem_block(
                 } else {
                     Style::new().fg(palette.fg)
                 };
-                let name_budget = (inner.width as usize)
+                let name_budget = (row_width as usize)
                     .saturating_sub(builder_len(&builder))
                     .saturating_sub(24);
                 builder.push(clip(&name, name_budget.max(4)), name_style);
@@ -345,7 +358,7 @@ fn draw_filesystem_block(
                 let size = crate::format_bytes(target.size_bytes);
                 let risk_glyph = theme::risk_glyph(target.risk);
                 let cluster = format!("{age}  {size} {risk_glyph}");
-                let target_col = (inner.width as usize).saturating_sub(cluster.chars().count());
+                let target_col = (row_width as usize).saturating_sub(cluster.chars().count());
                 builder.pad_to(target_col);
                 builder.push(age, Style::new().fg(palette.dim));
                 builder.push("  ", Style::new());
@@ -367,6 +380,10 @@ fn draw_filesystem_block(
                 hit.register(row_area, HitAction::SelectListIndex(*index));
             }
         }
+    }
+
+    if scrolls {
+        super::scroll::draw_scrollbar(frame, inner, offset, total, capacity, palette);
     }
 }
 
