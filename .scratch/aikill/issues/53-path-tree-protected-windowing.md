@@ -11,7 +11,7 @@ overflowing block in this app, not even a "+N more" fallback line.
 Unlike every block this map's other tickets cover, keep-list entries have **no selection concept**
 at all — there's no `list_index` (or any other `AppState` field) pointing at "the current
 pattern," so the selection-driven `window_offset`/drag/click mechanism [the shared mechanism
-ticket](01-shared-mechanism-scanner-reference.md) builds doesn't have anything to derive a window
+ticket](46-shared-mechanism-scanner-reference.md) builds doesn't have anything to derive a window
 from. Before this can be ticketed as a build task, a real decision is needed:
 
 1. Does this block even belong in "mouse-interactive scrollbar" territory, or is a passive

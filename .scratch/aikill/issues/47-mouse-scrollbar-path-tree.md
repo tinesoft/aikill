@@ -1,10 +1,10 @@
 Type: task
 Status: resolved
-Blocked by: 01
+Blocked by: 46
 
 ## Question
 
-Apply [the shared mechanism + Scanner reference](01-shared-mechanism-scanner-reference.md)'s
+Apply [the shared mechanism + Scanner reference](46-shared-mechanism-scanner-reference.md)'s
 pattern to Path tree's Filesystem block (`ui/path_tree.rs`).
 
 Same row→index mapping shape as Scanner (a flat row viewport), but Path tree's rendered rows mix
@@ -16,7 +16,7 @@ point at a directory: decide during this ticket (nearest leaf below, nearest lea
 descendant leaf are all reasonable — pick one, document the call in the resolution) rather than
 treating it as open fog.
 
-Verify end-to-end the same way [the reference ticket](01-shared-mechanism-scanner-reference.md)
+Verify end-to-end the same way [the reference ticket](46-shared-mechanism-scanner-reference.md)
 did: arrow click, bare track click, a full drag sequence, and wheel scroll — against a target set
 with enough nested depth to exercise both `Dir` and `Leaf` rows in the drag path.
 
@@ -36,7 +36,7 @@ row maps to its own index and a `Dir` row maps to `out[i + 1]` (the very next ro
 is exactly its first child's answer, recursively).
 
 **Why a new `HitAction` variant instead of reusing `ScrubListIndex`**: `ScrubListIndex` (from
-[the reference ticket](01-shared-mechanism-scanner-reference.md)) treats `row_to_index`'s output as
+[the reference ticket](46-shared-mechanism-scanner-reference.md)) treats `row_to_index`'s output as
 a `list_index` directly — true for Scanner's flat list, but Path tree's track spans *tree* rows
 (`Dir`s mixed with `Leaf`s, matching what the visible window/thumb already count, per
 `draw_filesystem_block`'s existing `total = rows.len()`), so the row a click resolves to may not be
@@ -65,7 +65,7 @@ own doc comment) — arrows were never in tension with the `Dir`-row question.
   to the one real leaf beneath them, siblings each getting their own first descendant, and
   `PathTreeTrack::list_index_for_row` composing the track-geometry math with the leaf lookup.
 - Real pty run (`pty.fork()` + SGR mouse sequences + `pyte`, matching the reference ticket's ad hoc
-  approach — `ticket 05` still owns deciding the standing approach for later tickets), against a
+  approach — `ticket 50` still owns deciding the standing approach for later tickets), against a
   fixture home with 35 nested Claude project targets under `.claude/projects/` plus one sibling
   `.claude/shell-snapshots` leaf — giving a two-level-deep tree (`.claude` → `projects` → 35
   leaves, plus `.claude` → `shell-snapshots`) to exercise the `Dir`-row rule at both nesting

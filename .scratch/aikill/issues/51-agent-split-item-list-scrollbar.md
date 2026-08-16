@@ -1,6 +1,6 @@
 Type: task
 Status: resolved
-Blocked by: 01
+Blocked by: 46
 
 ## Question
 
@@ -14,9 +14,9 @@ scroll off-screen with zero visual feedback.
 
 Fix it in one pass rather than two: give this block a real `super::scroll::window_offset`-driven
 window and scrollbar glyph (same shape as Scanner's Targets block), *and* apply [the shared
-mechanism ticket](01-shared-mechanism-scanner-reference.md)'s mouse pattern on top (arrow click,
+mechanism ticket](46-shared-mechanism-scanner-reference.md)'s mouse pattern on top (arrow click,
 track/thumb click-or-drag, wheel scroll) — no reason to wire a visual-only scrollbar first and
-then revisit it for mouse support in a later ticket, since ticket 01's mechanism already exists by
+then revisit it for mouse support in a later ticket, since ticket 46's mechanism already exists by
 the time this one is picked up.
 
 Verify end-to-end: the scroll window itself (selection never scrolls off-screen, matching the
@@ -24,13 +24,13 @@ regression-test style `crates/aikill/src/ui/snapshot_tests.rs`'s `scanner_overfl
 already established), plus arrow click, bare track click, a full drag sequence, and wheel scroll —
 against an agent with enough targets to overflow the block.
 
-**Inherited from [Agent split's sidebar](04-agent-split-conversion.md)**: that ticket landed first
+**Inherited from [Agent split's sidebar](49-agent-split-scrollbar-conversion.md)**: that ticket landed first
 among the two Agent-split tickets and, per the map's Notes, claimed mouse-wheel input for the
 sidebar outright (`main.rs`'s `wheel_scroll` special-cases `View::AgentSplit` to nudge the
 sidebar's `agent_index` — today the only scrollable block in that view). This ticket is the one
 that makes Agent split's view have *two* simultaneously-visible scrollable blocks, so it owns
 deciding what wheel scroll does once both are onscreen — same open question [ticket
-07](07-triage-detail-strip.md) inherited from ticket 03 for Triage; document the call here rather
+52](52-triage-detail-strip-scrollbar.md) inherited from ticket 48 for Triage; document the call here rather
 than re-opening it on the map.
 
 ## Answer
@@ -52,27 +52,27 @@ called at the end, same shape as every other reference-ticket block.
 `state.selection.list_index`/`HitAction::SelectListIndex` before this ticket (unlike Path tree's
 `Dir`-vs-leaf rows or Triage's card-grid rows) — `select_list_index` was already clamping against
 the *current agent's* target count (`app.rs`), so the existing `NudgeListIndex`/`ScrubListIndex`
-plumbing from [the shared mechanism ticket](01-shared-mechanism-scanner-reference.md) applies
+plumbing from [the shared mechanism ticket](46-shared-mechanism-scanner-reference.md) applies
 completely unchanged. Arrow click, bare track click, and drag (including the existing
 `ActiveDrag::List` arm in `main.rs`) all worked with zero `main.rs` changes.
 
 **Wheel-routing call** (the question inherited from [Agent split's
-sidebar](04-agent-split-conversion.md)): wheel stays on the sidebar, unconditionally, even now that
+sidebar](49-agent-split-scrollbar-conversion.md)): wheel stays on the sidebar, unconditionally, even now that
 the item list has its own scroll window. Reasoning: choosing an agent (the sidebar's job) is the
 more frequent action in this view, the item list already has full arrow/track/drag mouse support
 from this same ticket, and hover-based routing has no precedent anywhere else in this codebase
 (every other wheel/click path is either global or driven by the hit registry, never by which panel
 the cursor happens to sit over) — inventing that mechanism felt like a bigger call than this
 narrow ticket should make un-grilled. `main.rs::wheel_scroll`'s doc comment now records this
-explicitly; no behavior change from ticket 04's landing. [Triage's detail
-strip](07-triage-detail-strip.md) inherits the identical question and, if it wants a different
+explicitly; no behavior change from ticket 49's landing. [Triage's detail
+strip](52-triage-detail-strip-scrollbar.md) inherits the identical question and, if it wants a different
 answer, is free to diverge — this ticket doesn't force symmetry.
 
 **Verification**: added `ui::snapshot_tests::agent_split_item_list_overflow_shows_scrollbar`
 (mirrors `scanner_overflow_shows_scrollbar`, reusing the existing `overflow_targets()` — all 60
 are `AgentId::Claude`, so they overflow the item list specifically without touching the sidebar's
 own separate scroll window). Plus a real pty run (`pty.fork()` + raw SGR mouse sequences + `pyte`,
-matching tickets 01-04's ad hoc precedent) against a 25-project Claude fixture home (26 targets,
+matching tickets 46-49's ad hoc precedent) against a 25-project Claude fixture home (26 targets,
 overflowing the ~17-row visible window at 132x40): down-arrow click steps selection 0→1→2, up-arrow
 undoes one step; a bare track click jumps straight to the clicked row; a full press→drag sweep
 from the track's top to its bottom row lands on the true last item (index 25, proportional across

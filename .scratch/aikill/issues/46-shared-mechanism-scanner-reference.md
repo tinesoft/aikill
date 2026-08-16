@@ -5,9 +5,9 @@ Status: resolved
 
 Build the shared mouse-interactive scrollbar mechanism per [the map](../map.md)'s Notes
 (interaction spec already settled — don't re-decide it), and wire it end-to-end into Scanner's
-Targets block as the reference implementation. Mirrors how the original build's
-[`.scratch/aikill/issues/39-ratatui-chrome-splash-scanner.md`](../../aikill/issues/39-ratatui-chrome-splash-scanner.md)
-established shared chrome/hit-test conventions before per-view tickets repeated them.
+Targets block as the reference implementation. Mirrors how [Shared chrome + Splash + Scanner
+reference screen](39-ratatui-chrome-splash-scanner.md) established shared chrome/hit-test
+conventions before per-view tickets repeated them.
 
 Concretely:
 
@@ -38,8 +38,8 @@ Concretely:
   press-move-release drag sequence, and wheel scroll, all against a real or fixture target list
   long enough to overflow the block.
 
-Blocks [Path tree](02-path-tree.md), [Triage's card grid](03-triage-card-grid.md), and
-[Agent split](04-agent-split-conversion.md) — they repeat this ticket's pattern rather than
+Blocks [Path tree](47-mouse-scrollbar-path-tree.md), [Triage's card grid](48-mouse-scrollbar-triage-card-grid.md), and
+[Agent split](49-agent-split-scrollbar-conversion.md) — they repeat this ticket's pattern rather than
 re-deriving it.
 
 ## Answer
@@ -65,21 +65,21 @@ itself:
 - `register_hits(hit, area, total, capacity)` — a **separate, opt-in** function from
   `draw_scrollbar`, not a `&mut HitRegistry` parameter added to `draw_scrollbar` itself as the
   ticket's own text suggested. Reason for the deviation: `draw_scrollbar` is also called by Path
-  tree (rows mix `Dir`/`Leaf`, `list_index` keyed to leaves only — ticket 02 hasn't decided the
+  tree (rows mix `Dir`/`Leaf`, `list_index` keyed to leaves only — ticket 47 hasn't decided the
   Dir-click rule yet) and Triage's card grid (windows by row-of-cards against `card_index`, not
   `list_index`, at all). Folding hit registration into `draw_scrollbar` unconditionally would have
   wired *wrong* mouse behavior into those two views today (e.g. Path tree's arrows silently
   nudging `list_index` while the view actually navigates a flattened tree) instead of leaving them
   inert until their own tickets. `draw_scrollbar`'s signature is unchanged; callers ready for mouse
-  call `register_hits` alongside it. Tickets 02/03 will each add their own call (or their own
+  call `register_hits` alongside it. Tickets 47/48 will each add their own call (or their own
   variant, if their row→index mapping isn't `list_index`-shaped) once they've made that call.
 
 **`ui/hittest.rs`** gained two `HitAction` variants: `NudgeListIndex(isize)` (arrow click, fires
 `AppState::move_selection` once, no press-and-hold repeat) and `ScrubListIndex(ScrollTrack)`
 (track/thumb click-or-drag). Both dispatch through `AppState`'s existing view-aware
-`move_selection`/`select_list_index` rather than anything scanner-specific, so tickets 02/06/07
+`move_selection`/`select_list_index` rather than anything scanner-specific, so tickets 47/51/52
 (the other `list_index`-driven blocks) can reuse `NudgeListIndex`/`ScrubListIndex` as-is; ticket
-03/04's `card_index`/`agent_index`-driven scrollbars will need their own variants, mirroring this
+48/49's `card_index`/`agent_index`-driven scrollbars will need their own variants, mirroring this
 shape rather than reusing these two.
 
 **`main.rs`** added transient drag state (`Option<ui::scroll::ScrollTrack>`, local to
@@ -92,7 +92,7 @@ scroll bypasses hit-testing entirely — `ScrollUp`/`ScrollDown` unconditionally
 `move_selection(∓1)`, since Scanner has only the one scrollable block, this ticket's own reference
 case can't need routing. **Deferred as fog**: which block owns wheel input once a view has more
 than one simultaneously-visible scrollable block (Triage: card grid + detail strip) is left for
-whichever of tickets 03/07 lands second.
+whichever of tickets 48/52 lands second.
 
 **Judgment call on arrow-vs-track drag continuation**: the map's Notes describe arrows and
 track/thumb as one uniform column for drag-*start* purposes, but also say "Arrows: a single nudge

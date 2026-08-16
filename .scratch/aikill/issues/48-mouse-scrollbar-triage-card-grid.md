@@ -1,10 +1,10 @@
 Type: task
 Status: resolved
-Blocked by: 01
+Blocked by: 46
 
 ## Question
 
-Apply [the shared mechanism + Scanner reference](01-shared-mechanism-scanner-reference.md)'s
+Apply [the shared mechanism + Scanner reference](46-shared-mechanism-scanner-reference.md)'s
 pattern to Triage's card grid scrollbar (`ui/triage.rs`, already built on `ui/scroll.rs` from the
 original build — this session's earlier work moved its offset/scrollbar logic into the shared
 module, so this ticket only adds mouse interaction, not the visual glyph).
@@ -34,7 +34,7 @@ tree's `PathTreeTrack` shape: shared scrollbar geometry plus whatever extra this
 row→selection mapping needs) and `register_grid_hits`, called from `draw_grid` right after
 `draw_scrollbar` — not `super::scroll::register_hits`, since that wires `list_index`-shaped
 actions and this grid's scrollbar windows by row-of-cards against `card_index` instead (same
-opt-in-registration reasoning ticket 01 established). `CARDS_PER_ROW` replaces the `4` that was
+opt-in-registration reasoning ticket 46 established). `CARDS_PER_ROW` replaces the `4` that was
 previously hardcoded three separate places in `draw_grid`'s layout math.
 
 **`ui/hittest.rs`** gained `NudgeCardRow(isize)` and `ScrubCardRow(CardGridTrack)` — new variants
@@ -50,26 +50,26 @@ wired into the `Down`/`Drag` handlers the same way Path tree's ticket did, plus 
 **row** (`CARDS_PER_ROW` cards), not one card. Reasoning: the scrollbar's own windowing
 (`window_offset(sel_row, total_rows, visible_rows)`) already operates at row granularity, and a
 "nudge" naturally advances the window by one unit of whatever it's windowed in — matching how
-ticket 01's `NudgeListIndex` advances a flat list by one *item* because that list windows by item.
+ticket 46's `NudgeListIndex` advances a flat list by one *item* because that list windows by item.
 Comparing to keyboard `↑`/`↓` (the ticket's suggested tie-breaker) turned out to be a false
 signal: on Triage, `↑`/`↓` already drive the *detail strip*'s `list_index`, not `card_index` at
 all — cards only move via `←`/`→` (one card at a time, an unrelated axis) — so there's no existing
 per-card vertical nudge to mirror.
 
 **Wheel-routing judgment call**: main.rs's wheel handler was previously a single unconditional
-`state.move_selection(delta)` for every view. Since ticket 01 explicitly deferred "which block
+`state.move_selection(delta)` for every view. Since ticket 46 explicitly deferred "which block
 owns wheel input when Triage has more than one simultaneously-visible scrollable block" to
-whichever of this ticket or [Triage's detail strip](07-triage-detail-strip.md) lands second, and
+whichever of this ticket or [Triage's detail strip](52-triage-detail-strip-scrollbar.md) lands second, and
 this ticket is landing *first*, it claims wheel for the card grid outright (via a new
 `wheel_scroll` helper that special-cases `View::Triage` to `nudge_card_row` and falls through to
 `move_selection` everywhere else) rather than leaving it unclaimed — today the detail strip has no
 scroll window at all, so the card grid is genuinely the only scrollable thing in Triage's view.
-Ticket 07 inherits the job of deciding what happens once the detail strip also wants wheel input
+Ticket 52 inherits the job of deciding what happens once the detail strip also wants wheel input
 (routing by hover position, ceding it back, or something else) — flagged there, not re-opened
 here.
 
 **Verification**: real pty run (`pty.fork()` + raw SGR mouse sequences + `pyte`, matching tickets
-01/02's ad hoc precedent — no reusable harness) against a fixture home with 9 distinct found
+46/47's ad hoc precedent — no reusable harness) against a fixture home with 9 distinct found
 agents (Claude, Codex, Gemini, Aider, Continue, Junie, Factory Droid, RovoDev, Qwen — one minimal
 real file per adapter's detection path), giving 3 grid rows against a 2-visible-row window.
 Selection was read back via the detail strip's title (`" {agent} · what aikill found "`), which

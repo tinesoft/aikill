@@ -600,10 +600,104 @@ approach (verify via real pty runs instead, matching ticket 38's precedent).
   git flow, commit conventions, build/test/lint, release process) with aikill's npm-publish addition
   flagged as a template delta. This was the map's last piece of fog — nothing remains unspecified.
 
+A follow-on gap surfaced after that: `ui/scroll.rs`'s scrollbar glyph (drawn by [Chip colors +
+Triage layout for 20 agents](issues/34-chip-colors-triage-layout-20-agents.md) and the pre-map fix
+that extended it to Scanner/Path tree) was visual-only in several blocks — clicking or dragging it
+did nothing, and two more blocks (Agent split's item list, Triage's detail strip) turned out to
+have the same render-from-row-0 bug with no scrollbar at all. This was charted and worked as its
+own map, `.scratch/mouse-scrollbar/map.md`, rather than reopened here (this map's Destination had
+already been reached), then **merged into this map** — its issues renumbered 46-53 into this map's
+`issues/` directory — so this repo keeps a single map as its canonical build record instead of two.
+Six of its eight tickets are resolved:
+
+- [Mouse-interactive scrollbar: shared mechanism + Scanner
+  reference](issues/46-shared-mechanism-scanner-reference.md) — built and wired into Scanner's
+  Targets block: `ui/scroll.rs` gained `ScrollTrack`/`row_to_index` (track-row→item-index,
+  proportional across the full list) and an opt-in `register_hits` (kept separate from
+  `draw_scrollbar` so Path tree/Triage don't get wrong mouse behavior wired in before their own
+  tickets decide their row→index mapping); `ui/hittest.rs` gained
+  `NudgeListIndex`/`ScrubListIndex`; `main.rs` gained transient drag state + `Drag`/`Up`/wheel
+  event handling. Verified end-to-end via a real pty run (40-target fixture, every drag row
+  checked against `row_to_index`'s prediction, both edge clamps, wheel independent of
+  hit-testing).
+- [Mouse-interactive scrollbar: Agent split's item
+  list](issues/51-agent-split-item-list-scrollbar.md) — fixed the pre-existing render-from-row-0
+  bug and wired mouse interaction onto `ui/agent_split.rs::draw_item_list` in one pass; needed
+  **no new `HitAction`** since the block already drove `list_index` (unlike Path tree/Triage's
+  card grid), so the shared-mechanism ticket's `NudgeListIndex`/`ScrubListIndex`/
+  `ActiveDrag::List` plumbing applied unchanged. Resolved the wheel-routing question the Agent
+  split sidebar ticket left open: wheel stays exclusively on the sidebar (choosing an agent is
+  the more frequent action; hover-based routing has no precedent in this codebase) — the item
+  list keeps full arrow/track/drag support, just not wheel. Verified via a new
+  `agent_split_item_list_overflow_shows_scrollbar` snapshot test plus a real pty run (26 Claude
+  targets overflowing a 132x40 window): arrow clicks, bare track click, a full drag landing
+  proportionally on the true last item, drag-past-edge clamp, and wheel confirmed to drive the
+  sidebar's agent (not the item list) both directions.
+- [Mouse-interactive scrollbar: Path tree's Filesystem
+  block](issues/47-mouse-scrollbar-path-tree.md) — repeated the reference ticket's pattern, but a
+  `Dir`-row click needed a new `HitAction::ScrubPathTree` (not a reuse of `ScrubListIndex`, since
+  a tree row isn't always a `list_index`): resolves to that `Dir`'s first descendant leaf, found
+  by scanning forward through the flattened tree — falls out for free from how `flatten` already
+  orders a `Dir`'s children immediately after it. Arrow clicks reuse `NudgeListIndex` unchanged
+  (they nudge the raw `list_index`, same as `↑`/`↓`, never in tension with the `Dir` question).
+  `HitAction` dropped `Copy` (kept `Clone`) to carry the per-frame `row → list_index` mapping.
+  Verified with 5 new unit tests plus a real pty run against a two-level-nested fixture (`.claude`
+  → `projects` → 35 leaves, plus a sibling leaf), sweeping every track row for both bare-click and
+  full-drag, both edge clamps, and wheel scroll.
+- [Mouse-interactive scrollbar: Triage's card grid](issues/48-mouse-scrollbar-triage-card-grid.md)
+  — repeated the reference ticket's pattern at row-of-cards granularity: `AppState` gained
+  `select_card_row`/`nudge_card_row` (`row_width`-parameterized, not hardcoded to 4 — that's UI
+  layout knowledge, now `ui/triage.rs::CARDS_PER_ROW`); new `HitAction::NudgeCardRow`/
+  `ScrubCardRow` variants since a grid row isn't a `list_index`. Decided the two questions this
+  ticket left open: wheel scroll steps by one **row** (4 cards), matching the scrollbar's own
+  row-windowed geometry rather than keyboard `↑`/`↓` (which turned out to drive the *detail
+  strip* on Triage, not cards at all — a false tie-breaker); and, since this ticket landed before
+  Triage's detail strip ticket, it claims mouse-wheel input for the card grid outright (today the
+  only scrollable block in Triage's view). Verified end-to-end via a real pty run (9-agent
+  fixture, 3 grid rows over a 2-visible-row window): arrow click + edge clamp, bare track click
+  (top/bottom), a full drag sweep, drag-past-edge clamp, and wheel scroll, all read back through
+  the detail strip's title text.
+- [Mouse-interactive scrollbar: Agent split's
+  sidebar](issues/49-agent-split-scrollbar-conversion.md) — converted the sidebar's `+N more` text
+  hint to the shared scrollbar column, reclaiming its row (17 of 20 agents now visible at the
+  132x40 reference size, up from 16). Needed **no new `AppState` methods** — the degenerate case
+  held: one agent per sidebar row means `select_agent_index`/`move_agent_selection` (already
+  driving `←`/`→` and row clicks) *are* the jump/nudge transitions, unlike Triage's card grid or
+  Path tree. New `HitAction::NudgeAgentIndex`/`ScrubAgentIndex` (the latter a bare `ScrollTrack`,
+  no `row_width` wrapper needed) plus a `main.rs::AgentSidebar` drag arm. Claimed mouse-wheel for
+  the sidebar outright since the item list has no scroll window yet. Verified end-to-end via a
+  real pty run (all 20 agents, since the sidebar lists every known agent regardless of found
+  targets): arrow click, up/down; a bare track click; a full drag sweep landing on Trae (the true
+  last agent, proportional across the *full* list — not the 17th agent visible in the window,
+  which this ticket's own first test draft wrongly assumed); drag-past-edge clamp; wheel
+  nudge/undo. `agent_split_populated`'s snapshot updated to match.
+- [Mouse-interactive scrollbar: Triage's detail
+  strip](issues/52-triage-detail-strip-scrollbar.md) — fixed the pre-existing render-from-row-0
+  bug and wired mouse interaction onto `ui/triage.rs::draw_detail_strip` in one pass, mirroring
+  Agent split's item list ticket's pattern exactly; needed **no new `HitAction`** for the same
+  reason (already drove `list_index`, already clamped per the selected card's agent). Resolved
+  the wheel-routing question inherited from Triage's card grid ticket: wheel stays on the card
+  grid unconditionally, the symmetric answer to the Agent split item list ticket's sidebar call
+  (picking a card is the more frequent action; the strip already has full arrow/track/drag
+  support from this ticket). Verified via a new
+  `triage_detail_strip_overflow_shows_scrollbar` snapshot test plus a real pty run against this
+  dev machine's real installs (Cursor's card, 198 targets overflowing the strip's ~11-row
+  window): arrow click, bare track click, a full drag landing proportionally on the true last
+  item, drag-past-edge clamp, and wheel confirmed to move the card selection (a row-of-4 nudge),
+  not the strip's own row.
+
+[Mouse-interactive scrollbar: test coverage](issues/50-mouse-scrollbar-test-coverage.md) (unblocked
+— all six tickets above are resolved) and [Mouse-interactive scrollbar: windowing for Path tree's
+Protected block](issues/53-path-tree-protected-windowing.md) (grilling — no selection concept
+exists for keep-list entries at all, per its own body) are now this map's frontier.
+
 ## Not yet specified
 
-Every piece of architecture, screen, mechanic, testing strategy, and now docs this map's Notes and
-Destination called out has been decided and built. Nothing remains unspecified.
+Every piece of architecture, screen, mechanic, testing strategy, and docs this map's original
+Notes and Destination called out has been decided and built. The two open tickets carried over
+from the merged mouse-scrollbar map — [test coverage](issues/50-mouse-scrollbar-test-coverage.md)
+and [Path tree's Protected block windowing](issues/53-path-tree-protected-windowing.md) — are live
+tickets, not fog; nothing beyond them remains unspecified.
 
 Separately, not fog but worth noting: [CI/release pipeline
 build-out](issues/27-ci-release-pipeline.md) and [Provision npm publishing
@@ -613,7 +707,10 @@ live trigger, and no push to the `tinesoft/aikill` remote has happened yet (no t
 runs). This is not an open decision — it's pending user action (pushing, triggering workflows),
 not something a wayfinder ticket resolves. (The earlier note about a large uncommitted working
 tree is now stale: every ticket's work since [Wire all 20 scanner adapters into the CLI
-scan](issues/33-wire-all-adapters-into-cli.md) has since been committed — `git status` is clean.)
+scan](issues/33-wire-all-adapters-into-cli.md) through the mouse-scrollbar effort's five merged
+commits has been committed. The merge of `.scratch/mouse-scrollbar/` into this map — this edit and
+the renumbered `issues/46-53` files — is itself uncommitted, left for the user to review like every
+other map/ticket edit this repo's convention leaves uncommitted.)
 
 ## Out of scope
 
