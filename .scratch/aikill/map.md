@@ -686,18 +686,42 @@ Six of its eight tickets are resolved:
   item, drag-past-edge clamp, and wheel confirmed to move the card selection (a row-of-4 nudge),
   not the strip's own row.
 
-[Mouse-interactive scrollbar: test coverage](issues/50-mouse-scrollbar-test-coverage.md) (unblocked
-— all six tickets above are resolved) and [Mouse-interactive scrollbar: windowing for Path tree's
-Protected block](issues/53-path-tree-protected-windowing.md) (grilling — no selection concept
-exists for keep-list entries at all, per its own body) are now this map's frontier.
+- [Mouse-interactive scrollbar: test coverage](issues/50-mouse-scrollbar-test-coverage.md) —
+  direct-call tests, not a reusable pty harness: each of the six scrollbar tickets already did one
+  real pty run as human-facing verification, so a harness would only re-prove the plumbing, not add
+  regression coverage. Filled the real gaps instead — 4 new tests on `main.rs`'s previously-untested
+  drag-handling glue (`scrub_to_row`/`scrub_to_card_row`/`scrub_to_agent_index`/`wheel_scroll`,
+  exactly the layer where this map's actual bugs have lived), 4 new tests on `ui/hittest.rs`'s
+  `HitRegistry` (inclusive bounds, last-registered-wins on overlap), and a new
+  `triage_card_grid_overflow_shows_scrollbar` snapshot test (a 9-distinct-agent fixture forcing 3
+  grid rows) — the one block of the six with no overflow-scrollbar snapshot yet, since its own
+  6-agent fixture never exceeded 2 rows. `ui/scroll.rs`'s pure mapping functions and Agent split's
+  sidebar (always renders all 20 agents, so its existing `agent_split_populated` snapshot already
+  exercises the scrollbar every run) needed nothing further. `cargo build/test/clippy -D warnings/
+  fmt --check` and the full Nx workspace pipeline green (110 unit/snapshot tests in the binary
+  crate, up from 101). Nothing committed — left for the user to review.
+
+- [Mouse-interactive scrollbar: windowing for Path tree's Protected
+  block](issues/53-path-tree-protected-windowing.md) — grilled (no selection concept exists for
+  keep-list entries at all, so [the shared mechanism ticket](issues/46-shared-mechanism-scanner-reference.md)'s
+  selection-derived `window_offset` has nothing to key off). Decided the block stays out of
+  "mouse-interactive scrollbar" territory entirely, following Overview's `By agent` precedent (a
+  static `+ N more` line, no drag/click/wheel) rather than inventing a new selection or
+  scroll-position primitive for a hand-typed, naturally-small list. Grounding the question surfaced
+  a real dead-end bug along the way: `+ add pattern`'s `[k]` → `$EDITOR` action is mouse-click-only
+  (no keyboard fallback), and the pre-existing render silently stopped drawing that row once
+  patterns filled the block — leaving no way to add a new pattern at all. Fixed by always reserving
+  its footer row, with `+ N more` shown above it only when truncated. No new `AppState` state or
+  `HitAction` variants. New snapshot test `path_tree_protected_overflow_shows_more_line`. `cargo
+  build/test/clippy -D warnings/fmt --check` and the full Nx workspace pipeline green (111
+  unit/snapshot tests, up from 110). This was the mouse-scrollbar effort's last open ticket — no
+  tickets remain open anywhere on this map.
 
 ## Not yet specified
 
-Every piece of architecture, screen, mechanic, testing strategy, and docs this map's original
-Notes and Destination called out has been decided and built. The two open tickets carried over
-from the merged mouse-scrollbar map — [test coverage](issues/50-mouse-scrollbar-test-coverage.md)
-and [Path tree's Protected block windowing](issues/53-path-tree-protected-windowing.md) — are live
-tickets, not fog; nothing beyond them remains unspecified.
+Every piece of architecture, screen, mechanic, testing strategy, docs, and mouse-interaction gap
+this map's original Notes and Destination (and the merged mouse-scrollbar effort) called out has
+been decided and built. No open tickets remain; nothing is unspecified.
 
 Separately, not fog but worth noting: [CI/release pipeline
 build-out](issues/27-ci-release-pipeline.md) and [Provision npm publishing
