@@ -628,11 +628,17 @@ fn draw_protected(
         explain_area,
     );
 
+    // `+ add pattern` has no keyboard fallback (`k` is already the global move-up alias), so it's
+    // the only way to reach `$EDITOR` here — always reserve its row rather than let a long
+    // keep-list silently truncate it away, which would leave no way to add a pattern at all.
+    let available_rows = (inner.height - explain_area.height) as usize;
+    let total_patterns = state.config.keep_list.len();
+    let fits_with_footer = total_patterns <= available_rows.saturating_sub(1);
+    let footer_rows = if fits_with_footer { 1 } else { 2 };
+    let patterns_shown = available_rows.saturating_sub(footer_rows);
+
     let mut y = inner.y + explain_area.height;
-    for pattern in &state.config.keep_list {
-        if y >= inner.y + inner.height {
-            break;
-        }
+    for pattern in state.config.keep_list.iter().take(patterns_shown) {
         let row_area = Rect {
             x: inner.x,
             y,
@@ -642,6 +648,21 @@ fn draw_protected(
         let mut row = RowBuilder::new();
         row.push("★ ", Style::new().fg(palette.info));
         row.push(pattern.clone(), Style::new().fg(palette.info));
+        frame.render_widget(Paragraph::new(row.line()), row_area);
+        y += 1;
+    }
+
+    if !fits_with_footer && y < inner.y + inner.height {
+        let hidden = total_patterns - patterns_shown;
+        let row_area = Rect {
+            x: inner.x,
+            y,
+            width: inner.width,
+            height: 1,
+        };
+        let mut row = RowBuilder::new();
+        row.pad_to(1);
+        row.push(format!("+ {hidden} more"), Style::new().fg(palette.faint));
         frame.render_widget(Paragraph::new(row.line()), row_area);
         y += 1;
     }

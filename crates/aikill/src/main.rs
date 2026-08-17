@@ -946,6 +946,7 @@ fn home_dir() -> PathBuf {
 mod tests {
     use super::*;
     use aikill_core::{Kind, OrphanStatus};
+    use ratatui::layout::Rect;
 
     fn fixture_target(agent: AgentId, risk: Risk, last_used: SystemTime) -> Target {
         Target::new(
@@ -1061,5 +1062,145 @@ mod tests {
         assert_eq!(format_bytes(512), "512 B");
         assert_eq!(format_bytes(2048), "2.0 KB");
         assert_eq!(format_bytes(5 * 1024 * 1024), "5.0 MB");
+    }
+
+    // ---- mouse-scrollbar drag-handling glue --------------------------------------------------
+    //
+    // `scrub_to_row`/`scrub_to_card_row`/`scrub_to_agent_index`/`wheel_scroll` are the plumbing
+    // between a hit-tested row and an `AppState` selection setter — thin, but this is exactly the
+    // layer where this map's real bugs have lived (Detail reading `items.first()` instead of the
+    // selection, `--root` binding to the wrong flag). Direct-call tests here give the same
+    // confidence as a pty drag sequence at a fraction of the cost, per [Mouse-interactive
+    // scrollbar: test coverage](../../.scratch/aikill/issues/50-mouse-scrollbar-test-coverage.md)'s
+    // resolution — the row→index math itself already has unit tests in `ui::scroll`.
+
+    fn all_claude_targets(count: usize) -> Vec<Target> {
+        let now = SystemTime::now();
+        (0..count)
+            .map(|_| fixture_target(AgentId::Claude, Risk::Safe, now))
+            .collect()
+    }
+
+    /// One target each from 9 distinct agents — enough for `agents_with_targets()` to span 3
+    /// Triage grid rows (`CARDS_PER_ROW` = 4).
+    fn nine_agent_targets() -> Vec<Target> {
+        let now = SystemTime::now();
+        [
+            AgentId::Claude,
+            AgentId::Codex,
+            AgentId::Copilot,
+            AgentId::Cursor,
+            AgentId::Gemini,
+            AgentId::Aider,
+            AgentId::Continue,
+            AgentId::Windsurf,
+            AgentId::Amp,
+        ]
+        .into_iter()
+        .map(|agent| fixture_target(agent, Risk::Safe, now))
+        .collect()
+    }
+
+    #[test]
+    fn scrub_to_row_maps_a_track_row_to_the_matching_list_index() {
+        let mut state = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        state.view = app::View::Scanner;
+        state.targets = all_claude_targets(100);
+        let track = ui::scroll::ScrollTrack {
+            track: Rect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 10,
+            },
+            total: 100,
+        };
+
+        scrub_to_row(&mut state, &track, 9);
+
+        assert_eq!(
+            state.selection.list_index, 99,
+            "bottom track row → last item"
+        );
+    }
+
+    #[test]
+    fn scrub_to_card_row_selects_the_rows_first_card() {
+        let mut state = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        state.view = app::View::Triage;
+        state.targets = nine_agent_targets();
+        let track = ui::triage::CardGridTrack {
+            scroll: ui::scroll::ScrollTrack {
+                track: Rect {
+                    x: 0,
+                    y: 0,
+                    width: 1,
+                    height: 3,
+                },
+                total: 3, // 9 agents / 4 per row, rounded up
+            },
+            row_width: ui::triage::CARDS_PER_ROW,
+        };
+
+        scrub_to_card_row(&mut state, &track, 2);
+
+        assert_eq!(
+            state.selection.card_index, 8,
+            "bottom track row → row 2's first card (index 8 of 9)"
+        );
+        assert_eq!(
+            state.selection.list_index, 0,
+            "card selection resets the detail strip"
+        );
+    }
+
+    #[test]
+    fn scrub_to_agent_index_maps_a_track_row_to_the_matching_agent() {
+        let mut state = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        state.view = app::View::AgentSplit;
+        let track = ui::scroll::ScrollTrack {
+            track: Rect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 10,
+            },
+            total: 20, // all_agent_ids().len()
+        };
+
+        scrub_to_agent_index(&mut state, &track, 9);
+
+        assert_eq!(
+            state.selection.agent_index, 19,
+            "bottom track row → the last agent"
+        );
+    }
+
+    #[test]
+    fn wheel_scroll_routes_by_view() {
+        let mut triage = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        triage.view = app::View::Triage;
+        triage.targets = nine_agent_targets();
+        wheel_scroll(&mut triage, 1);
+        assert_eq!(
+            triage.selection.card_index, 4,
+            "Triage wheel nudges the card grid by one row, not one card"
+        );
+
+        let mut agent_split = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        agent_split.view = app::View::AgentSplit;
+        wheel_scroll(&mut agent_split, 1);
+        assert_eq!(
+            agent_split.selection.agent_index, 1,
+            "Agent split wheel nudges the sidebar's agent selection"
+        );
+
+        let mut scanner = test_fixtures::populated_state(&test_fixtures::fixture_home());
+        scanner.view = app::View::Scanner;
+        wheel_scroll(&mut scanner, 1);
+        assert_eq!(
+            scanner.selection.list_index, 1,
+            "every other view's wheel nudges the flat list_index"
+        );
     }
 }

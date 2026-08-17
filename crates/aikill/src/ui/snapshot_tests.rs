@@ -50,6 +50,39 @@ fn overflow_targets() -> Vec<Target> {
         .collect()
 }
 
+/// One target each from 9 distinct agents, so Triage's found-only card grid (`CARDS_PER_ROW` = 4)
+/// spans 3 rows — past the 2-row `VISIBLE_ROWS` cap — unlike `overflow_targets`, which is all one
+/// agent and so is only ever one card.
+fn nine_agent_card_grid_targets() -> Vec<Target> {
+    [
+        AgentId::Claude,
+        AgentId::Codex,
+        AgentId::Copilot,
+        AgentId::Cursor,
+        AgentId::Gemini,
+        AgentId::Aider,
+        AgentId::Continue,
+        AgentId::Windsurf,
+        AgentId::Amp,
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, agent)| {
+        Target::new(
+            agent,
+            PathBuf::from(format!("/home/dev/agent-{i:02}/target")),
+            Kind::Cache,
+            1_000 * (i as u64 + 1),
+            1,
+            SystemTime::now() - Duration::from_secs(86_400),
+            Risk::Safe,
+            OrphanStatus::NotApplicable,
+            "scratch",
+        )
+    })
+    .collect()
+}
+
 fn render_at(state: &AppState, height: u16) -> String {
     let palette = Palette::new(state.config.ui.theme, state.config.ui.accent);
     let mut hit = super::hittest::HitRegistry::default();
@@ -175,6 +208,31 @@ fn triage_detail_strip_overflow_shows_scrollbar() {
     state.view = View::Triage;
     state.selection.list_index = 45;
     insta::assert_snapshot!(render(&state));
+}
+
+/// Same regression as `scanner_overflow_shows_scrollbar`, for Triage's own card grid — 9 found
+/// agents span 3 grid rows, past the 2-row `VISIBLE_ROWS` cap, so the grid itself (not just the
+/// detail strip below it) needs its edge scrollbar.
+#[test]
+fn triage_card_grid_overflow_shows_scrollbar() {
+    let mut state = populated_state(&fixture_home());
+    state.targets = nine_agent_card_grid_targets();
+    state.view = View::Triage;
+    state.selection.card_index = 8;
+    insta::assert_snapshot!(render(&state));
+}
+
+/// Regression coverage for [Path tree's Protected block
+/// windowing](../../../.scratch/aikill/issues/53-path-tree-protected-windowing.md): the Protected
+/// block has no scrollbar (keep-list patterns have no selection concept to derive one from), but
+/// it must still show a `+N more` line and keep `+ add pattern` reachable rather than silently
+/// truncating the list, as it did before this ticket.
+#[test]
+fn path_tree_protected_overflow_shows_more_line() {
+    let mut state = populated_state(&fixture_home());
+    state.config.keep_list = (0..30).map(|i| format!("pattern-{i:02}/**")).collect();
+    state.view = View::PathTree;
+    insta::assert_snapshot!(render_at(&state, 26));
 }
 
 #[test]

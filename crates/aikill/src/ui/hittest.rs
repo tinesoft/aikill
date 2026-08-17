@@ -110,3 +110,72 @@ impl HitRegistry {
 fn rect_contains(rect: Rect, col: u16, row: u16) -> bool {
     col >= rect.x && col < rect.x + rect.width && row >= rect.y && row < rect.y + rect.height
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{HitAction, HitRegistry};
+    use ratatui::layout::Rect;
+
+    fn rect(x: u16, y: u16, width: u16, height: u16) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn hit_returns_none_outside_any_registered_region() {
+        let mut hit = HitRegistry::default();
+        hit.register(rect(5, 5, 3, 3), HitAction::SelectListIndex(0));
+        assert_eq!(hit.hit(0, 0), None);
+        assert_eq!(
+            hit.hit(8, 5),
+            None,
+            "one column past the region's right edge"
+        );
+        assert_eq!(hit.hit(5, 8), None, "one row past the region's bottom edge");
+    }
+
+    #[test]
+    fn hit_matches_the_regions_full_inclusive_bounds() {
+        let mut hit = HitRegistry::default();
+        hit.register(rect(5, 5, 3, 3), HitAction::SelectListIndex(7));
+        assert_eq!(
+            hit.hit(5, 5),
+            Some(HitAction::SelectListIndex(7)),
+            "top-left corner"
+        );
+        assert_eq!(
+            hit.hit(7, 7),
+            Some(HitAction::SelectListIndex(7)),
+            "bottom-right corner"
+        );
+    }
+
+    #[test]
+    fn hit_prefers_the_last_registered_region_on_overlap() {
+        let mut hit = HitRegistry::default();
+        hit.register(rect(0, 0, 10, 10), HitAction::SelectListIndex(1));
+        hit.register(rect(2, 2, 4, 4), HitAction::SelectListIndex(2));
+        assert_eq!(
+            hit.hit(3, 3),
+            Some(HitAction::SelectListIndex(2)),
+            "the later, smaller region drawn on top wins"
+        );
+        assert_eq!(
+            hit.hit(9, 9),
+            Some(HitAction::SelectListIndex(1)),
+            "outside the overlap, the earlier region still resolves"
+        );
+    }
+
+    #[test]
+    fn clear_removes_every_registered_region() {
+        let mut hit = HitRegistry::default();
+        hit.register(rect(0, 0, 5, 5), HitAction::SelectListIndex(1));
+        hit.clear();
+        assert_eq!(hit.hit(0, 0), None);
+    }
+}

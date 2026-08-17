@@ -1,0 +1,45 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+assertion_line: 222
+expression: render(&state)
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                                5/5  Triage   ◖ dark  ◆ indigo  
+                                                                                                                                    
+ ┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌─────────────────────────────┐  ▲ 
+ │  gemini                     │ │  aider                      │ │  continue                   │ │  windsurf                   │  │ 
+ │                             │ │                             │ │                             │ │                             │  │ 
+ │ Gemini CLI                  │ │ Aider                       │ │ Continue                    │ │ Windsurf                    │  │ 
+ │                             │ │                             │ │                             │ │                             │  │ 
+ │ 4.9 KB · 1 paths            │ │ 5.9 KB · 1 paths            │ │ 6.8 KB · 1 paths            │ │ 7.8 KB · 1 paths            │  │ 
+ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │  │ 
+ │ last used 1d ago            │ │ last used 1d ago            │ │ last used 1d ago            │ │ last used 1d ago            │  │ 
+ │ nothing marked              │ │ nothing marked              │ │ nothing marked              │ │ nothing marked              │  │ 
+ └─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘ └─────────────────────────────┘  │ 
+                                                                                                                                  │ 
+ ┌─────────────────────────────┐                                                                                                  │ 
+ │  amp                        │                                                                                                  │ 
+ │                             │                                                                                                  │ 
+ │ Amp                         │                                                                                                  │ 
+ │                             │                                                                                                  │ 
+ │ 8.8 KB · 1 paths            │                                                                                                  │ 
+ │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░ │                                                                                                  │ 
+ │ last used 1d ago            │                                                                                                  │ 
+ │ nothing marked              │                                                                                                  │ 
+ └─────────────────────────────┘                                                                                                  │ 
+                                                                                                                                  ▼ 
+ ┌ Amp · what aikill found ───────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ │                                                                                                                                │ 
+ │ ▌ [ ] ◰ /home/dev/agent-08/target                                    scratch                                       1d  8.8 KB ●│ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │                                                                                                                                │ 
+ │   [←→] agent   [↑↓] path   [space] mark                                                                                        │ 
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ 1-5 layout  ·  ←→ agent  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
+ ◎ 9 targets   ✓ 0 marked   ⌫ 0 B reclaimable   ⌂ 43.9 KB total f░░░░░░░░░░░░░░░░░░░░░░░ 0% marked    trash: /home/dev/.aikill/trash

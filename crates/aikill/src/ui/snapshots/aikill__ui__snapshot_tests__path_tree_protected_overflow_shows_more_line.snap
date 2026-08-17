@@ -1,0 +1,31 @@
+---
+source: crates/aikill/src/ui/snapshot_tests.rs
+assertion_line: 235
+expression: "render_at(&state, 26)"
+---
+  (◎)  aikill › npx aikill@1.0   scanning /home/dev…                                             3/5  Path tree   ◖ dark  ◆ indigo  
+                                                                                                                                    
+ ┌ Filesystem · /home/dev (1 roots, 9 targets) ─────────────────────────────────┐ ┌ Bulk actions ─────────────────────────────────┐ 
+ │                                                                              │ │                                               │ 
+ │      ├─ [ ] ◰ ws-browser                                     4mo  282.3 MB ●▲│ │[A] mark everything tagged ● safe              │ 
+ │▾ .copilot  copilot                                                  286.1 MB││ │  5 paths · 1.8 GB                             │ 
+ │   ├─ [ ] ◰ bin                                               2mo  286.1 MB ●││ │[C] mark caches & indexes only                 │ 
+ │▾ .gemini  gemini                                                      3.8 MB││ │  4 paths · 1.8 GB                             │ 
+ │   ▾ tmp  gemini                                                       3.8 MB││ │[S] mark session transcripts                   │ 
+ │      ▾ proj-slug  gemini                                              3.8 MB││ │  4 paths · 1.1 GB                             │ 
+ │         ├─ [ ] ⌇ logs.json                                    1.1y  3.8 MB ●││ │[O] mark orphans (repo gone)                   │ 
+ │▾ .local  zed                                                         83.9 MB││ │  2 paths · 291.8 MB                           │ 
+ │   ▾ share  zed                                                       83.9 MB││ │[N] clear all marks                            │ 
+ │      ▾ zed  zed                                                      83.9 MB││ │                                               │ 
+ │         ├─ [ ] ≣ threads.db                                   15d  83.9 MB ◐││ │                                               │ 
+ │▾ Library  cursor                                                      1.4 GB││ └───────────────────────────────────────────────┘ 
+ │   ▾ Application Support  cursor                                       1.4 GB││ ┌ Protected ────────────────────────────────────┐ 
+ │      ▾ Cursor  cursor                                                 1.4 GB││ │                                               │ 
+ │         ▾ User  cursor                                              288.0 MB││ │aikill never touches paths matching your       │ 
+ │            ▾ globalStorage  cursor                                  288.0 MB││ │keep-list.                                     │ 
+ │               ├─ [ ] ≣ state.vscdb                            5d  288.0 MB ◐││ │ + 30 more                                     │ 
+ │         ├─ [ ] ◰ CachedExtensionVSIXs                          10d  1.2 GB ●▼│ │+ add pattern  [k]                             │ 
+ └──────────────────────────────────────────────────────────────────────────────┘ └───────────────────────────────────────────────┘ 
+ 1-5 layout  ·  ↑↓ move  ·  space mark  ·  a safe  ·  n clear  ·  d delete  ·  / filter  ·  r rescan  ·  t theme  ·  T accent  ·  ? 
+                                                                                                                                    
+ ◎ 9 targets   ✓ 0 marked   ⌫ 0 B reclaimable   ⌂ 2.9 GB total fo░░░░░░░░░░░░░░░░░░░░░░░ 0% marked    trash: /home/dev/.aikill/trash
