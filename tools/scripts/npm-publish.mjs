@@ -94,7 +94,11 @@ function extract(archivePath, destDir) {
 
 function publishPlatformPackage(platform) {
     const archive = findArchive(platform.target);
-    const work = mkdtempSync(path.join(tmpdir(), `${platform.name}-`));
+    // The scoped name's `/` would make mkdtemp look for a missing
+    // `@aikill/` parent dir, so flatten it for the temp-dir prefix.
+    const work = mkdtempSync(
+        path.join(tmpdir(), `${platform.name.replace(/[@/]/g, '_')}-`),
+    );
     const staged = extract(archive, work);
 
     const pkgDir = path.join(work, 'pkg');
